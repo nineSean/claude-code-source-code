@@ -3680,3 +3680,517 @@ executePostCompactHooks({
 而是一条负责生成摘要、处理 PTL 重试、清理旧缓存、恢复关键附件、
 重新广播系统 delta、并通过 boundary 元数据重建 post-compact 世界状态的上下文重构流水线
 ```
+
+## 27. `services/tools/toolExecution.ts` 深入调用链
+
+前面的文档已经写过：
+
+- `runToolUse(...)`
+- `canUseTool`
+- Bash 权限链
+- `StreamingToolExecutor`
+
+但真正把：
+
+- 输入校验
+- PreToolUse hooks
+- permission 决策合流
+- tool.call
+- PostToolUse / Failure hooks
+- tool_result 落盘与消息封装
+
+串起来的核心文件，其实是：
+
+- [`services/tools/toolExecution.ts`](../services/tools/toolExecution.ts)
+
+主链可以压成：
+
+```text
+runToolUse(toolUse, assistantMessage, ...)
+-> findToolByName(...)
+-> streamedCheckPermissionsAndCallTool(...)
+-> checkPermissionsAndCallTool(...)
+-> inputSchema.safeParse(...)
+-> tool.validateInput(...)
+-> runPreToolUseHooks(...)
+-> resolveHookPermissionDecision(...)
+-> canUseTool(...)
+-> tool.call(...)
+-> processToolResultBlock(...) / processPreMappedToolResultBlock(...)
+-> runPostToolUseHooks(...)
+-> runPostToolUseFailureHooks(...)
+-> 返回 MessageUpdateLazy[]
+```
+
+### 27.1 `runToolUse(...)` 先解决“这个工具到底是谁”
+
+入口第一步并不直接执行，而是：
+
+```text
+runToolUse(...)
+-> findToolByName(toolUseContext.options.tools, toolName)
+-> 找不到时再回退到 getAllBaseTools() 别名匹配
+```
+
+所以这里除了正常查当前工具池，还会处理：
+
+- deprecated alias
+- 旧 transcript 里的历史工具名
+
+这保证了工具系统对旧会话有一定兼容性。
+
+### 27.2 不存在的工具不会抛异常，而会被转写成错误 `tool_result`
+
+如果工具最终还是找不到，`runToolUse(...)` 直接构造：
+
+- `<tool_use_error>Error: No such tool available ...</tool_use_error>`
+
+并作为一条 user message 返回。  
+这和前面流式执行器的做法一致，说明整个工具层都坚持：
+
+- transcript 协议必须闭合
+- 即使失败，也要给模型一条结构化结果
+
+### 27.3 `streamedCheckPermissionsAndCallTool(...)` 负责把“progress + final result”统一成一个异步流
+
+这一层是桥接层：
+
+```text
+streamedCheckPermissionsAndCallTool(...)
+-> 创建 Stream<MessageUpdateLazy>()
+-> 调 checkPermissionsAndCallTool(...)
+-> onToolProgress(...) 时 stream.enqueue(progress message)
+-> Promise resolve 后把最终 message 逐条 enqueue
+-> finally stream.done()
+```
+
+所以它的职责不是业务判断，而是：
+
+- 把底下的 Promise 风格执行流程，包装成上层可逐步消费的异步消息流
+
+### 27.4 `checkPermissionsAndCallTool(...)` 的第一段是“输入合法化”
+
+真正的执行主链开头是：
+
+```text
+checkPermissionsAndCallTool(...)
+-> tool.inputSchema.safeParse(input)
+-> buildSchemaNotSentHint(...)
+-> tool.validateInput?.(...)
+```
+
+这里分成两层：
+
+1. schema 层
+   - Zod 类型结构校验
+2. 语义层
+   - 每个工具自己的 `validateInput`
+
+所以工具调用不是“只要 JSON 形状对就行”，还会做工具域内的额外合法性验证。
+
+### 27.5 deferred tool schema 缺失时，toolExecution 会主动告诉模型怎么补救
+
+`buildSchemaNotSentHint(...)` 很值得单独提。  
+当 deferred tool 的 schema 并没发给 API，模型常会把：
+
+- array
+- number
+- boolean
+
+错误地生成为 string。  
+这时 toolExecution 不只报 Zod 错误，还会补一条提示，明确告诉模型：
+
+- 先调用 `ToolSearch`
+- `select:<tool>`
+- 再重试
+
+所以这一层不只是报错，还承担“给模型补救路径”的责任。
+
+### 27.6 PreToolUse hooks 会先于权限判断执行
+
+`checkPermissionsAndCallTool(...)` 在真正走权限系统前，会先跑：
+
+- `runPreToolUseHooks(...)`
+
+可能产生的结果包括：
+
+- `message`
+- `hookPermissionResult`
+- `hookUpdatedInput`
+- `preventContinuation`
+- `stopReason`
+- `additionalContext`
+- `stop`
+
+这说明 pre-tool hooks 的能力非常强，不只是“看看日志”，而是能：
+
+- 改输入
+- 直接给权限结论
+- 附加上下文
+- 甚至直接 stop 当前工具
+
+### 27.7 hook 和权限系统在 `resolveHookPermissionDecision(...)` 汇流
+
+pre-hook 结束后，不是直接调用 `canUseTool(...)`，而是先：
+
+- `resolveHookPermissionDecision(...)`
+
+它会把：
+
+- hook 给出的 permissionResult
+- 正常的 `canUseTool(...)`
+- hook 更新后的输入
+
+合并成一个统一的 `permissionDecision`。  
+所以这里是真正的“hook 判断”和“权限系统判断”的汇合点。
+
+### 27.8 permission 被拒绝时，toolExecution 还负责跑 `PermissionDenied` hooks
+
+如果最终 `permissionDecision.behavior !== 'allow'`，链路会：
+
+1. 生成错误 `tool_result`
+2. 把审批附带的 `contentBlocks` / `imagePasteIds` 也一起写进去
+3. 若是 auto-mode classifier deny
+   - 继续跑 `executePermissionDeniedHooks(...)`
+   - hook 允许的话，再追加一条 meta message，告诉模型“现在可重试”
+
+也就是说，permission deny 并不是死路，它本身也是一个可被 hooks 改写的阶段。
+
+### 27.9 真正执行工具之前，会把 observable input 和 call input 分开
+
+这一段是 toolExecution 里非常细但很关键的兼容层。
+
+链路大致是：
+
+```text
+processedInput = parsedInput.data
+-> backfillObservableInput?(clone)
+-> hooks / permission 看到 processedInput
+-> 真正 tool.call(...) 用 callInput
+-> 对 file_path 等字段做回填，避免 transcript hash 漂移
+```
+
+这意味着：
+
+- hooks / logging / permission 看到的是“补齐后的可观察输入”
+- 具体 tool.call 仍尽量保留模型原始输入语义
+
+这一步主要是为了：
+
+- 避免路径被扩展后影响 transcript
+- 避免 VCR fixture / hash 不稳定
+
+### 27.10 `tool.call(...)` 之后，toolExecution 负责把结果重新包装成统一消息协议
+
+成功路径大致是：
+
+```text
+tool.call(...)
+-> mapToolResultToToolResultBlockParam(...)
+-> processPreMappedToolResultBlock(...) 或 processToolResultBlock(...)
+-> createUserMessage(tool_result)
+-> 如有 structured_output 再补 attachment
+-> 如有 newMessages 再追加
+```
+
+所以具体工具实现可以各有各的返回结构，但最后都会被压回统一：
+
+- `tool_result`
+- `attachment`
+- `newMessages`
+
+三种通道。
+
+### 27.11 PostToolUse hooks 在 MCP 工具和普通工具上有一个分叉
+
+跑完工具结果后，会进入：
+
+- `runPostToolUseHooks(...)`
+
+这里有个关键分叉：
+
+1. 普通工具
+   - 先落主 `tool_result`
+   - hooks 消息直接并入返回结果
+2. MCP 工具
+   - hooks 可以先更新 `updatedMCPToolOutput`
+   - 等 hook 改完后再统一 addToolResult
+
+所以 MCP 工具的 hooks 更像：
+
+- 有机会修改最终输出再写回 transcript
+
+### 27.12 失败路径不是简单 catch，而是独立的 `PostToolUseFailure` 子链
+
+如果 `tool.call(...)` 抛错，链路是：
+
+```text
+catch(error)
+-> formatError(error)
+-> runPostToolUseFailureHooks(...)
+-> 返回错误 tool_result
+-> 再追加 failure hook messages
+```
+
+也就是说，失败路径和成功路径一样，也有自己的 post-hook 处理阶段。  
+这保证了：
+
+- 失败同样可被观测
+- 失败同样可附加上下文或遥测信息
+
+### 27.13 这一层补完后的准确定位
+
+把 `toolExecution.ts` 压缩成一句话：
+
+```text
+它是整个工具系统真正的执行中枢，
+负责把“模型发来的 tool_use”变成一条经过输入校验、hooks、权限决策、
+真实执行、结果包装、失败恢复后仍保持 transcript 协议闭合的统一执行流水线
+```
+
+## 28. `query/stopHooks.ts` 深入调用链
+
+前面的文档已经讲过：
+
+- `queryLoop()` 最后会调用 `handleStopHooks(...)`
+- stop hooks 可能阻塞 continuation
+
+但 `handleStopHooks(...)` 本身不只跑 stop hooks，它还串着一批“回合结束后台副链”。  
+对应文件：
+
+- [`query/stopHooks.ts`](../query/stopHooks.ts)
+
+主链可以压成：
+
+```text
+handleStopHooks(...)
+-> 组 stopHookContext
+-> saveCacheSafeParams(...)
+-> jobClassifier.classifyAndWriteState(...)（可选）
+-> executePromptSuggestion(...)（可选）
+-> executeExtractMemories(...)（可选）
+-> executeAutoDream(...)（可选）
+-> cleanupComputerUseAfterTurn(...)（可选）
+-> executeStopHooks(...)
+-> 汇总 blockingErrors / hook summary / task completed / teammate idle
+-> 返回 { blockingErrors, preventContinuation }
+```
+
+### 28.1 `handleStopHooks(...)` 一开始先构造的是“完整回合上下文快照”
+
+它会先组一个：
+
+- `stopHookContext`
+
+其中包含：
+
+- `messages`
+- `systemPrompt`
+- `userContext`
+- `systemContext`
+- `toolUseContext`
+- `querySource`
+
+这说明 stop-hook 阶段看到的不是单条 assistant message，而是：
+
+- 当前回合完整上下文快照
+
+### 28.2 stop-hooks 之前会先把 cache-safe params 落盘
+
+如果 `querySource` 是：
+
+- `repl_main_thread`
+- `sdk`
+
+就会：
+
+- `saveCacheSafeParams(createCacheSafeParams(stopHookContext))`
+
+这一步服务的不是 stop hook 本身，而是：
+
+- REPL `/btw`
+- side_question SDK control_request
+- prompt suggestion 等后续功能
+
+所以 stop-hook 阶段其实也是一轮“回合后快照持久化”。
+
+### 28.3 回合结束时还会触发几条后台副链
+
+在真正跑 `executeStopHooks(...)` 之前，`handleStopHooks(...)` 还可能 fire-and-forget：
+
+1. `jobClassifier.classifyAndWriteState(...)`
+2. `executePromptSuggestion(...)`
+3. `executeExtractMemories(...)`
+4. `executeAutoDream(...)`
+5. `cleanupComputerUseAfterTurn(...)`
+
+这些都说明：
+
+- “一个回合结束”不仅是停止生成文本
+- 还是很多后台维护任务的触发点
+
+### 28.4 `executeStopHooks(...)` 的输出本身也是一个异步流
+
+`handleStopHooks(...)` 并不是 await 一个简单结果，而是消费：
+
+- `executeStopHooks(...)` 返回的 async generator
+
+这个 generator 里既可能有：
+
+- progress message
+- attachment message
+- blockingError
+
+因此 stop hook 执行本身也是可流式观察的。
+
+### 28.5 stop hook 的总结消息是聚合后再生成的
+
+在消费 generator 的过程中，`handleStopHooks(...)` 会持续收集：
+
+- `hookCount`
+- `hookInfos`
+- `hookErrors`
+- `hasOutput`
+- `preventedContinuation`
+- `stopReason`
+
+然后再决定要不要生成：
+
+- `createStopHookSummaryMessage(...)`
+
+所以 UI 里看到的 stop-hook 总结，并不是 hook 本身直接发出来的，而是：
+
+- `handleStopHooks(...)` 二次聚合后的结果
+
+### 28.6 这一层补完后的准确定位
+
+把 `stopHooks.ts` 压缩成一句话：
+
+```text
+它不是单纯的“末尾再跑几个 hook”，
+而是 query 一轮结束时的后台收口层：既负责真正的 Stop/SubagentStop 审查，
+也负责把 prompt suggestion、memory extraction、auto-dream、computer-use cleanup
+等回合后副链挂在同一个收尾点上
+```
+
+## 29. `services/compact/sessionMemoryCompact.ts` 深入调用链
+
+除了普通 compact 和 reactive compact 视角外，这个项目还有一条专门面向 session memory 的压缩链。  
+对应文件：
+
+- [`services/compact/sessionMemoryCompact.ts`](../services/compact/sessionMemoryCompact.ts)
+
+这条链的作用不是“通用压缩”，而是：
+
+- 利用 session memory 作为摘要基底
+- 尽量保留最近有意义的消息
+- 同时避免打破 API invariants
+
+### 29.1 这条链首先是一套独立配置系统
+
+文件内部维护：
+
+- `DEFAULT_SM_COMPACT_CONFIG`
+- `smCompactConfig`
+- `configInitialized`
+
+并通过：
+
+- `initSessionMemoryCompactConfig()`
+- `setSessionMemoryCompactConfig()`
+- `getSessionMemoryCompactConfig()`
+
+从 GrowthBook 拉远程配置。  
+所以 session-memory compact 不是硬编码策略，而是一套可远程调参的压缩模式。
+
+### 29.2 它先解决的不是“怎么摘要”，而是“从哪里切才能不破坏消息协议”
+
+这里有一组很关键的辅助函数：
+
+- `hasTextBlocks(...)`
+- `getToolResultIds(...)`
+- `hasToolUseWithIds(...)`
+- `adjustIndexToPreserveAPIInvariants(...)`
+
+尤其是 `adjustIndexToPreserveAPIInvariants(...)`，它会保证：
+
+- 不拆断 `tool_use / tool_result` 对
+- 不拆断同一 `message.id` 下的 thinking / tool_use streaming 片段
+
+所以这条链首先是一个：
+
+- “保 API 合法性”的裁剪器
+
+### 29.3 session memory compact 的摘要源不是普通 prompt，而是 session memory 内容
+
+它会结合：
+
+- `getSessionMemoryContent(...)`
+- `waitForSessionMemoryExtraction(...)`
+- `getLastSummarizedMessageId(...)`
+- `truncateSessionMemoryForCompact(...)`
+
+来决定：
+
+- 当前可用的 session memory 是否足够
+- 哪些消息已经被 memory 覆盖
+- 这次 compact 该从哪里开始
+
+这意味着它依赖的是：
+
+- 持续抽取出来的会话记忆
+
+而不是临时从整段 transcript 再现算一个摘要。
+
+### 29.4 返回结果仍然复用标准 `CompactionResult`
+
+虽然策略不同，但最后它仍然会复用：
+
+- `createCompactBoundaryMessage(...)`
+- `annotateBoundaryWithPreservedSegment(...)`
+- `buildPostCompactMessages(...)`
+- `createPlanAttachmentIfNeeded(...)`
+- `processSessionStartHooks('compact')`
+
+这说明 session memory compact 不是另一套消息协议，而是：
+
+- 在“如何决定摘要内容”这一步上不同
+- 但最终仍回到统一 compact 结果格式
+
+### 29.5 这一层补完后的准确定位
+
+把 `sessionMemoryCompact.ts` 压缩成一句话：
+
+```text
+它是 compact 子系统的一条专门分支：
+利用预先抽取的 session memory 来替代一次完整摘要，
+同时通过 API invariant 保护逻辑，确保 thinking / tool_use / tool_result
+这类敏感结构在裁剪后仍然合法
+```
+
+## 30. 当前源码里“被引用但未随仓库提供实现”的链路
+
+继续 review 到这里，有两类链路在当前 checkout 里只能看到调用点，看不到实现文件：
+
+1. `reactiveCompact`
+2. `contextCollapse`
+
+在 [`query.ts`](../query.ts) 里能看到它们被 feature gate 后 `require(...)`：
+
+- `./services/compact/reactiveCompact.js`
+- `./services/contextCollapse/index.js`
+
+但在当前仓库树里并没有对应源码文件。  
+因此这两条链我现在只能确认：
+
+- `queryLoop()` 的调用位置
+- 它们在恢复链中的职责边界
+
+还不能像前面那些本地文件一样继续拆到函数级实现。
+
+如果后续你把这两块源码也放进当前 checkout，我可以继续把：
+
+- reactive compact 的 strip-retry / media recovery
+- context collapse 的 staged collapse / overflow recover
+
+补成同样粒度的章节。
