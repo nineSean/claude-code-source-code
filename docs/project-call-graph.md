@@ -1,7 +1,3 @@
-# 项目调用关系梳理
-
-本文基于源码直接梳理项目的主要调用关系，不依赖 `graphify-out/` 产物。目标是帮助快速理解这个项目从启动、进入 REPL、处理输入、发起模型请求、执行工具、再回到下一轮对话的完整路径。
-
 ## 1. 总体结构
 
 这个项目可以理解成一个以 [`main.tsx`](../main.tsx) 为总入口的大型单体应用。它负责：
@@ -767,17 +763,7 @@ main.tsx
 -> 注入 REPL 与 query 运行时
 ```
 
-## 13. 后续可继续细化的方向
-
-如果还要继续往下挖，建议下一轮从下面三个方向选一个：
-
-- 只梳 `REPL.tsx` 内部的 hooks 和状态流转
-- 只梳 `services/mcp/*` 的连接、配置、资源调用链
-- 只梳 `tools/AgentTool/*` 的子代理执行链
-
-这三块都是当前总图之外，体量最大也最值得继续拆的部分。
-
-## 14. REPL 内部状态装配链
+## 13. REPL 内部状态装配链
 
 上一节的 REPL 输入链只覆盖了“提交一次输入之后怎么走”。这一节继续往前追，回答：
 
@@ -785,7 +771,7 @@ main.tsx
 - 哪些 hooks 是“会话基础设施”
 - `getToolUseContext(...)` 是怎么把整个运行时打包给 `processUserInput()` 和 `query()`
 
-### 14.1 装配顺序
+### 13.1 装配顺序
 
 在 [`screens/REPL.tsx`](../screens/REPL.tsx) 里，核心装配顺序大致是：
 
@@ -815,7 +801,7 @@ localCommands + plugin commands + mcp commands
 - `useMergedCommands(...)`
   [`hooks/useMergedCommands.ts`](../hooks/useMergedCommands.ts)
 
-### 14.2 `useMergedTools(...)`
+### 13.2 `useMergedTools(...)`
 
 `useMergedTools(...)` 的职责非常清晰：
 
@@ -834,7 +820,7 @@ initialTools
 
 这意味着 REPL 使用的是一份“会随 MCP 动态连接实时变化的工具池”，而不是启动时的静态快照。
 
-### 14.3 `useMergedCommands(...)`
+### 13.3 `useMergedCommands(...)`
 
 命令的合并比工具简单很多：
 
@@ -849,7 +835,7 @@ initialCommands + mcpCommands
 - MCP commands 会随连接结果进入状态
 - `disableSlashCommands` 可以最终把它整体屏蔽掉
 
-### 14.4 `useMergedClients(...)`
+### 13.4 `useMergedClients(...)`
 
 客户端合并也很简单：
 
@@ -864,7 +850,7 @@ initialClients + appState.mcp.clients
 - 运行时 `useManageMCPConnections()` 会继续往 `appState.mcp.clients` 填充连接状态
 - REPL 再统一拿到一份最新客户端视图
 
-### 14.5 `getToolUseContext(...)`
+### 13.5 `getToolUseContext(...)`
 
 [`screens/REPL.tsx`](../screens/REPL.tsx:2392) 的 `getToolUseContext(...)` 是 REPL 内部最关键的桥梁函数之一。
 
@@ -892,7 +878,7 @@ React UI state
 -> ToolUseContext
 ```
 
-### 14.6 REPL 内的“基础设施 hooks”
+### 13.6 REPL 内的“基础设施 hooks”
 
 `REPL.tsx` 中除了 query 相关逻辑，还挂了很多基础设施型 hooks。比较关键的有：
 
@@ -917,7 +903,7 @@ React UI state
 
 这里能看出 REPL 的定位：它不是单纯渲染组件，而是整个“交互态会话内核”。
 
-### 14.7 `useQueueProcessor(...)`、`handleIncomingPrompt(...)`、`useMailboxBridge(...)`
+### 13.7 `useQueueProcessor(...)`、`handleIncomingPrompt(...)`、`useMailboxBridge(...)`
 
 三者共同构成“非键盘输入进入 query”的链路：
 
@@ -935,7 +921,7 @@ mailbox / teammate / task / scheduled prompt
 
 也就是说，用户键盘输入只是 REPL 的一个来源，系统内部的很多自动事件最终也会汇合到同一条 `onQuery -> query` 主链。
 
-## 15. MCP 深入调用链
+## 14. MCP 深入调用链
 
 这一节只聚焦 MCP，回答三个问题：
 
@@ -943,7 +929,7 @@ mailbox / teammate / task / scheduled prompt
 - 连接是怎么建立和维护的
 - tools / commands / resources 是怎么注入到系统里的
 
-### 15.1 MCP 总图
+### 14.1 MCP 总图
 
 ```mermaid
 flowchart TD
@@ -967,7 +953,7 @@ flowchart TD
     N --> R["ToolUseContext.options.mcpResources"]
 ```
 
-### 15.2 配置来源：`getClaudeCodeMcpConfigs()`
+### 14.2 配置来源：`getClaudeCodeMcpConfigs()`
 
 关键入口：
 
@@ -992,7 +978,7 @@ flowchart TD
 
 所以 `getClaudeCodeMcpConfigs()` 的角色不是“读一个文件”，而是“生成 Claude Code 自身允许的 MCP 配置视图”。
 
-### 15.3 `getAllMcpConfigs()`
+### 14.3 `getAllMcpConfigs()`
 
 如果需要包括 claude.ai connectors 的完整视图，则会走：
 
@@ -1007,7 +993,7 @@ flowchart TD
 
 这说明 claude.ai connectors 在架构上属于“额外一层低优先级来源”。
 
-### 15.4 `main.tsx` 中的 MCP 启动策略
+### 14.4 `main.tsx` 中的 MCP 启动策略
 
 在 [`main.tsx`](../main.tsx:1788) 附近，MCP 启动策略分成两部分：
 
@@ -1022,7 +1008,7 @@ flowchart TD
 - 尽早并行文件读取和网络请求
 - 但把真正连接与资源加载延后到信任边界之后
 
-### 15.5 headless 路径里的 MCP 连接
+### 14.5 headless 路径里的 MCP 连接
 
 在非交互/headless 模式下，`main.tsx` 里有一个 `connectMcpBatch(...)`：
 
@@ -1032,7 +1018,7 @@ flowchart TD
 
 也就是说 headless 模式下 MCP 不是另起一套逻辑，而是把连接结果直接写回 headless store。
 
-### 15.6 `getMcpToolsCommandsAndResources(...)`
+### 14.6 `getMcpToolsCommandsAndResources(...)`
 
 关键入口：
 
@@ -1069,7 +1055,7 @@ flowchart TD
 - MCP resource 工具不是每个 server 都各带一份
 - 而是在“系统首次发现支持 resources 的 server 时”统一注入一次
 
-### 15.7 `prefetchAllMcpResources(...)`
+### 14.7 `prefetchAllMcpResources(...)`
 
 `prefetchAllMcpResources(...)` 是个包装器，它内部还是调用 `getMcpToolsCommandsAndResources(...)`，只是把所有结果聚合起来，最后 resolve：
 
@@ -1079,7 +1065,7 @@ flowchart TD
 
 它更像“启动期预热器”，不是新的连接实现。
 
-### 15.8 交互态的连接管理：`MCPConnectionManager` + `useManageMCPConnections()`
+### 14.8 交互态的连接管理：`MCPConnectionManager` + `useManageMCPConnections()`
 
 REPL 交互态下，MCP 的主入口不是 `main.tsx`，而是：
 
@@ -1095,7 +1081,7 @@ REPL 交互态下，MCP 的主入口不是 `main.tsx`，而是：
 
 真正重活都在 `useManageMCPConnections()`。
 
-### 15.9 `useManageMCPConnections()` 的两阶段连接
+### 14.9 `useManageMCPConnections()` 的两阶段连接
 
 `useManageMCPConnections()` 里有两个关键 effect。
 
@@ -1122,7 +1108,7 @@ REPL 交互态下，MCP 的主入口不是 `main.tsx`，而是：
 - 先快的本地/Claude Code 配置
 - 再慢的 claude.ai connectors
 
-### 15.10 MCP 怎么进入 REPL 和 query
+### 14.10 MCP 怎么进入 REPL 和 query
 
 最终 MCP 结果会进入 app state：
 
@@ -1142,7 +1128,7 @@ REPL 交互态下，MCP 的主入口不是 `main.tsx`，而是：
 
 所以 MCP 并不是“工具系统外的一条旁路”，而是“不断更新 appState，再被 REPL/tool runtime 吸收”的主路径成员。
 
-## 16. AgentTool / 子代理深入调用链
+## 15. AgentTool / 子代理深入调用链
 
 这一节回答：
 
@@ -1150,7 +1136,7 @@ REPL 交互态下，MCP 的主入口不是 `main.tsx`，而是：
 - `runAgent()` 如何复用主 query 链
 - 后台 agent 与恢复是如何实现的
 
-### 16.1 AgentTool 总图
+### 15.1 AgentTool 总图
 
 ```mermaid
 flowchart TD
@@ -1170,7 +1156,7 @@ flowchart TD
     M --> N["同步结果或后台任务结果"]
 ```
 
-### 16.2 `AgentTool.call()`
+### 15.2 `AgentTool.call()`
 
 入口：
 
@@ -1188,7 +1174,7 @@ flowchart TD
 
 然后才准备 `runAgentParams`。
 
-### 16.3 `resolveAgentTools(...)`
+### 15.3 `resolveAgentTools(...)`
 
 关键函数：
 
@@ -1215,7 +1201,7 @@ flowchart TD
 - 从“全量可见工具池”
 - 变成“该 agent 真正允许使用的工具子集”
 
-### 16.4 `AgentTool.call()` 如何准备 worker tool pool
+### 15.4 `AgentTool.call()` 如何准备 worker tool pool
 
 在 `AgentTool.call()` 中，会先构造 worker 自己的 permission context：
 
@@ -1234,7 +1220,7 @@ fork path 是特殊例外：
 
 - 为了 prompt cache 命中，需要保留 parent 的 exact tools 和 system prompt 前缀
 
-### 16.5 sync / async 分叉
+### 15.5 sync / async 分叉
 
 `AgentTool.call()` 的大分叉在这里：
 
@@ -1263,7 +1249,7 @@ fork path 是特殊例外：
 
 也就是说，`runAgent(...)` 是 sync 和 async 共用的执行核心；两者主要差异在外围调度和生命周期管理。
 
-### 16.6 `runAgent(...)`
+### 15.6 `runAgent(...)`
 
 入口：
 
@@ -1292,7 +1278,7 @@ fork path 是特殊例外：
 
 最重要的一点是：`runAgent(...)` 没有发明新执行模型，它只是把主 query 链再跑一遍，但换成“子代理自己的上下文”。
 
-### 16.7 `createSubagentContext(...)`
+### 15.7 `createSubagentContext(...)`
 
 关键入口：
 
@@ -1315,7 +1301,7 @@ fork path 是特殊例外：
 - 保证子代理有运行时隔离
 - 但仍保留必要的 root task 通道
 
-### 16.8 `runAgent()` 和 `query()` 的关系
+### 15.8 `runAgent()` 和 `query()` 的关系
 
 `runAgent()` 末尾其实就是：
 
@@ -1338,7 +1324,7 @@ query({
 
 所以项目里最深的执行核心始终只有一套：`query()`
 
-### 16.9 后台 agent 恢复：`resumeAgentBackground(...)`
+### 15.9 后台 agent 恢复：`resumeAgentBackground(...)`
 
 关键入口：
 
@@ -1361,7 +1347,7 @@ query({
 - 从 sidechain transcript 重建上下文
 - 再重新发起一条新的 `runAgent(...)`
 
-### 16.10 AgentTool / SkillTool / slash command 的关系
+### 15.10 AgentTool / SkillTool / slash command 的关系
 
 一个容易混淆但很重要的点是：
 
@@ -1371,7 +1357,7 @@ query({
 
 换句话说，`runAgent(...)` 并不只服务于 `AgentTool`，它是“代理执行能力”的统一内核。
 
-## 17. 一张更完整的深层调用图
+## 16. 一张更完整的深层调用图
 
 ```mermaid
 flowchart TD
@@ -1402,7 +1388,7 @@ flowchart TD
     T --> C
 ```
 
-## 18. `services/api/claude.ts` 深入调用链
+## 17. `services/api/claude.ts` 深入调用链
 
 这一节聚焦“`query()` 到底是如何变成一次真实 API 请求的”，重点看：
 
@@ -1411,7 +1397,7 @@ flowchart TD
 - streaming 如何消费
 - `withRetry(...)` 和 non-streaming fallback 怎样接管失败
 
-### 18.1 入口关系
+### 17.1 入口关系
 
 在 `query.ts` 里，模型调用最终会走到：
 
@@ -1428,7 +1414,7 @@ queryModelWithStreaming(...)
 
 所以真正复杂的逻辑都在 `queryModel(...)` 这一层。
 
-### 18.2 从 `query()` 传入的核心输入
+### 17.2 从 `query()` 传入的核心输入
 
 API 层拿到的关键输入有：
 
@@ -1459,7 +1445,7 @@ API 层拿到的关键输入有：
 - 当前 agent 约束
 - 当前 caching / beta / effort / task budget 策略
 
-### 18.3 tool 过滤与 schema 构造
+### 17.3 tool 过滤与 schema 构造
 
 API 层先会决定 `filteredTools`。
 
@@ -1502,7 +1488,7 @@ filteredTools
 
 并不完全相同。
 
-### 18.4 message 标准化链
+### 17.4 message 标准化链
 
 在构造请求时，消息会走一条比较长的标准化链：
 
@@ -1527,7 +1513,7 @@ messages
 
 所以 `messagesForAPI` 是一份经过多轮“容错修复 + 协议标准化”的产物，而不是消息历史原样直传。
 
-### 18.5 system prompt 拼装链
+### 17.5 system prompt 拼装链
 
 system prompt 在这一层也会被重新加工：
 
@@ -1549,7 +1535,7 @@ system prompt 在这一层也会被重新加工：
 
 也就是说，最终 API 看到的 `system` 并不只是一个字符串，而是一组带 cache 策略的 system blocks。
 
-### 18.6 动态 beta / output / thinking / task budget 参数
+### 17.6 动态 beta / output / thinking / task budget 参数
 
 API 层通过 `paramsFromContext(retryContext)` 动态构造参数。这个函数是整个请求装配的核心。
 
@@ -1582,7 +1568,7 @@ API 层通过 `paramsFromContext(retryContext)` 动态构造参数。这个函�
 
 这意味着很多 header/beta 不是静态配置，而是“每次请求按上下文即时装配”的。
 
-### 18.7 `withRetry(...)` 包住了 streaming 请求
+### 17.7 `withRetry(...)` 包住了 streaming 请求
 
 streaming 主请求不是裸调，而是：
 
@@ -1606,7 +1592,7 @@ withRetry(
 
 这也解释了为什么 `paramsFromContext(...)` 要设计成闭包函数，而不是先算好一个固定请求对象。
 
-### 18.8 streaming 读取链
+### 17.8 streaming 读取链
 
 一旦拿到 stream，后面就是标准的流式消费：
 
@@ -1625,7 +1611,7 @@ withRetry(...) 返回 stream
 
 所以 streaming 链并不是“等 SDK 自己超时”，而是项目自己加了一层主动 watchdog。
 
-### 18.9 non-streaming fallback
+### 17.9 non-streaming fallback
 
 当 streaming 中途出错时，不一定直接失败。
 
@@ -1647,7 +1633,7 @@ withRetry(...) 返回 stream
 
 所以 streaming fallback 是“有保护、有条件、有代价”的恢复策略，而不是无脑兜底。
 
-### 18.10 API 链总结
+### 17.10 API 链总结
 
 如果把 API 层压成一条链，可以记成：
 
@@ -1668,7 +1654,7 @@ query()
 - 不是“业务对话状态机”
 - 而是“请求构造、协议适配、流式消费、失败恢复”的统一执行层
 
-## 19. BashTool + 权限系统 深入调用链
+## 18. BashTool + 权限系统 深入调用链
 
 这一节聚焦整个项目里最复杂也最有代表性的工具链：
 
@@ -1679,7 +1665,7 @@ query()
 - hooks
 - 交互式权限弹窗
 
-### 19.1 总图
+### 18.1 总图
 
 ```mermaid
 flowchart TD
@@ -1700,7 +1686,7 @@ flowchart TD
     L --> M["tool_result message"]
 ```
 
-### 19.2 权限上下文从哪里来
+### 18.2 权限上下文从哪里来
 
 权限模式不是到了工具调用时才临时决定的，而是在启动期就初始化了。
 
@@ -1724,7 +1710,7 @@ initialPermissionModeFromCLI(...)
 - 运行时工具调用策略
 - UI 中的权限模式状态
 
-### 19.3 `useCanUseTool(...)`
+### 18.3 `useCanUseTool(...)`
 
 REPL 里真正传给 `query()` 和 `toolExecution.ts` 的 `canUseTool`，来自：
 
@@ -1753,7 +1739,7 @@ useCanUseTool(...)
 - 处理 ask 分支下的不同交互通道
 - 把结果包装成统一 `PermissionDecision`
 
-### 19.4 `hasPermissionsToUseTool(...)`
+### 18.4 `hasPermissionsToUseTool(...)`
 
 真正的策略判断核心在：
 
@@ -1779,7 +1765,7 @@ auto mode 下又有多层快速路径：
 
 所以权限判断并不是“一次性 if/else”，而是一条层层短路的判定链。
 
-### 19.5 auto mode classifier 链
+### 18.5 auto mode classifier 链
 
 当进入 auto mode classifier 时，主路径是：
 
@@ -1804,7 +1790,7 @@ formatActionForClassifier(tool.name, input)
 
 所以 auto mode classifier 本质上是一条“有状态的权限副回路”，而不是纯粹 stateless 的模型判断。
 
-### 19.6 `runToolUse()` 是怎么串权限和工具执行的
+### 18.6 `runToolUse()` 是怎么串权限和工具执行的
 
 在 [`services/tools/toolExecution.ts`](../services/tools/toolExecution.ts) 里，权限和工具执行的顺序大致是：
 
@@ -1827,7 +1813,7 @@ runToolUse(...)
 
 这是项目里工具执行的统一协议。
 
-### 19.7 Bash 的 speculative classifier
+### 18.7 Bash 的 speculative classifier
 
 `runToolUse()` 对 Bash 做了一个特殊优化：
 
@@ -1843,7 +1829,7 @@ runToolUse(...)
 
 这说明 Bash 的权限链专门做过“交互体验优化”，不是简单串行审批。
 
-### 19.8 `BashTool` 自身的权限与只读判定
+### 18.8 `BashTool` 自身的权限与只读判定
 
 [`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx:420) 里定义了 BashTool 的几个关键点：
 
@@ -1860,7 +1846,7 @@ runToolUse(...)
 
 也就是说，BashTool 把“shell 命令级安全语义”封装在工具自身，而不是全塞进通用权限系统里。
 
-### 19.9 `bashToolHasPermission(...)`
+### 18.9 `bashToolHasPermission(...)`
 
 真正的 Bash 专属权限逻辑在：
 
@@ -1881,7 +1867,7 @@ runToolUse(...)
 
 也因此，Bash 的 `checkPermissions(...)` 会比别的工具复杂得多。
 
-### 19.10 `BashTool.call(...)`
+### 18.10 `BashTool.call(...)`
 
 权限通过后，才真正进入：
 
@@ -1919,7 +1905,7 @@ BashTool.call(input, toolUseContext, ...)
 
 的完整命令执行 runtime。
 
-### 19.11 deny / ask 未通过时系统怎么收束
+### 18.11 deny / ask 未通过时系统怎么收束
 
 如果 permission 没通过，`runToolUse()` 不会进入 `tool.call(...)`，而是直接构造：
 
@@ -1934,7 +1920,7 @@ BashTool.call(input, toolUseContext, ...)
 
 所以工具失败不只是“抛个异常”，而是会被转写成后续模型可消费的消息。
 
-### 19.12 这条链的本质
+### 18.12 这条链的本质
 
 把整个 Bash 权限执行链压缩成一句话就是：
 
@@ -1954,18 +1940,7 @@ runToolUse()
 - 具体工具保留自己的领域安全语义
 - 所有结果最后都回到统一 message / tool_result 协议
 
-## 20. 现在最值得继续深挖的两块
-
-如果还继续往下走，我建议下一轮从这两块里选：
-
-- `utils/permissions/yoloClassifier.ts`
-  - 把 classifier prompt、两阶段 XML classifier、telemetry、上下文裁剪彻底拆开
-- `runShellCommand(...)` 及其后台任务链
-  - 把 Bash 的真实执行、输出累积、后台化、持久化、sandbox 适配再细化一层
-
-这两块已经处在当前项目“最深的执行叶子节点”附近了。
-
-## 21. `yoloClassifier` 深入调用链
+## 19. `yoloClassifier` 深入调用链
 
 这一层已经不是“某个工具能不能用”的简单判断，而是 auto mode 下的一次独立小型模型调用。
 
@@ -2000,7 +1975,7 @@ hasPermissionsToUseTool(...)
 -> 返回给 hasPermissionsToUseTool(...)
 ```
 
-### 21.1 classifier 输入不是原始工具入参，而是 compact action
+### 19.1 classifier 输入不是原始工具入参，而是 compact action
 
 `classifyYoloAction(...)` 先做两步规整：
 
@@ -2019,7 +1994,7 @@ hasPermissionsToUseTool(...)
 - classifier prompt 更短，降低成本
 - 相似请求更容易吃到 prompt cache
 
-### 21.2 classifier 会重建一份“更适合安全判断”的上下文
+### 19.2 classifier 会重建一份“更适合安全判断”的上下文
 
 `classifyYoloAction(...)` 不直接复用主对话 prompt，而是单独构建：
 
@@ -2037,7 +2012,7 @@ hasPermissionsToUseTool(...)
 
 这一步本质上是在做“安全判定视角下的上下文重写”。
 
-### 21.3 classifier 也做 token / 长度预算和 telemetry
+### 19.3 classifier 也做 token / 长度预算和 telemetry
 
 在发请求前，`classifyYoloAction(...)` 会记录：
 
@@ -2053,7 +2028,7 @@ hasPermissionsToUseTool(...)
 
 所以 classifier 不是“顺手问一下另一个模型”，而是一个被显式观测和调优的执行子系统。
 
-### 21.4 model 选择链：不一定跟主模型完全一致
+### 19.4 model 选择链：不一定跟主模型完全一致
 
 `getClassifierModel()` 的优先级大致是：
 
@@ -2069,7 +2044,7 @@ hasPermissionsToUseTool(...)
 
 两者并不必须强绑定。
 
-### 21.5 两阶段 XML classifier：这是 auto mode 的真正深层分支
+### 19.5 两阶段 XML classifier：这是 auto mode 的真正深层分支
 
 如果 `isTwoStageClassifierEnabled()` 为真，`classifyYoloAction(...)` 不走旧的单阶段 tool schema 分类，而会转去：
 
@@ -2109,7 +2084,7 @@ classifyYoloAction(...)
 - 大部分简单请求用便宜路径解决
 - 复杂边界请求再升级成本
 
-### 21.6 stage 1 / stage 2 的职责分工
+### 19.6 stage 1 / stage 2 的职责分工
 
 stage 1 的特点：
 
@@ -2126,7 +2101,7 @@ stage 2 的特点：
 
 所以它不是两个模型随便串起来，而是“快速门卫 + 深度复核”的结构。
 
-### 21.7 旧链路：单阶段 tool-use classifier
+### 19.7 旧链路：单阶段 tool-use classifier
 
 如果两阶段模式没开，系统会走旧链：
 
@@ -2147,7 +2122,7 @@ classifyYoloAction(...)
 
 因此从代码结构上看，项目正在把 classifier 从“工具化小判断器”演进成“独立安全推理子回路”。
 
-### 21.8 classifier 结果如何回流到主权限判定
+### 19.8 classifier 结果如何回流到主权限判定
 
 `classifyYoloAction(...)` 的结果会回到：
 
@@ -2168,7 +2143,7 @@ classifyYoloAction(...)
 - 拒绝
 - 交互确认
 
-### 21.9 这一层的本质
+### 19.9 这一层的本质
 
 把 `yoloClassifier` 压缩成一句话就是：
 
@@ -2185,7 +2160,7 @@ auto mode 无法直接判定时
 - 权限系统和模型系统之间的桥
 - 一个可独立演进、可独立实验的子模型回路
 
-## 22. `runShellCommand()` 与 Bash 后台任务链
+## 20. `runShellCommand()` 与 Bash 后台任务链
 
 这一层是 Bash 真正落到本地 runtime 的地方。
 
@@ -2207,7 +2182,7 @@ BashTool.call(...)
 -> BashTool 整理 tool_result
 ```
 
-### 22.1 `BashTool.call(...)` 只是壳，真正 runtime 在 `runShellCommand(...)`
+### 20.1 `BashTool.call(...)` 只是壳，真正 runtime 在 `runShellCommand(...)`
 
 `BashTool.call(...)` 负责的更多是协议适配：
 
@@ -2220,7 +2195,7 @@ BashTool.call(...)
 
 真正“怎样执行命令、怎样后台化、怎样轮询输出”的逻辑，基本都在 `runShellCommand(...)`。
 
-### 22.2 `runShellCommand(...)` 是一个 async generator
+### 20.2 `runShellCommand(...)` 是一个 async generator
 
 这一点很关键。  
 它不是返回一个一次性的 Promise，而是持续 `yield`：
@@ -2238,7 +2213,7 @@ BashTool.call(...)
 
 的根本原因。
 
-### 22.3 真正的底层执行从 `exec(...)` 开始
+### 20.3 真正的底层执行从 `exec(...)` 开始
 
 在 `runShellCommand(...)` 里，会调用底层：
 
@@ -2261,7 +2236,7 @@ exec(command, abortController.signal, "bash", {
 
 所以这里已经不再是“child_process.exec 的轻封装”，而是一层产品化 shell 调度接口。
 
-### 22.4 前台短命令优化：先赌一把它能很快跑完
+### 20.4 前台短命令优化：先赌一把它能很快跑完
 
 `runShellCommand(...)` 一开始不会立刻把任务注册成后台任务。  
 它会先做一次竞争：
@@ -2277,7 +2252,7 @@ exec(command, abortController.signal, "bash", {
 - 短命令走轻路径
 - 长命令再进入重管理路径
 
-### 22.5 三种后台化来源
+### 20.5 三种后台化来源
 
 `runShellCommand(...)` 支持三种不同来源的后台化：
 
@@ -2291,7 +2266,7 @@ exec(command, abortController.signal, "bash", {
 - 超时后台化：先尝试前台执行，超时后转后台
 - budget 后台化：为了保持交互流畅，主动把长任务挪走
 
-### 22.6 进入后台后，控制权交给 `LocalShellTask`
+### 20.6 进入后台后，控制权交给 `LocalShellTask`
 
 后台任务的核心在：
 
@@ -2317,7 +2292,7 @@ exec(command, abortController.signal, "bash", {
 
 所以后台系统不是“命令执行完以后顺手记一笔”，而是一个独立任务表。
 
-### 22.7 `TaskOutput` 轮询是 Bash 输出持续可见的关键
+### 20.7 `TaskOutput` 轮询是 Bash 输出持续可见的关键
 
 进入重路径后，`runShellCommand(...)` 会：
 
@@ -2336,7 +2311,7 @@ exec(command, abortController.signal, "bash", {
 持续反馈回来。  
 因此上层看到的 `bash_progress` 并不是来自单次 stdout dump，而是来自持续轮询后的增量投递。
 
-### 22.8 stall watchdog：后台任务不是放着不管
+### 20.8 stall watchdog：后台任务不是放着不管
 
 `LocalShellTask` 在后台化时会启动：
 
@@ -2352,7 +2327,7 @@ exec(command, abortController.signal, "bash", {
 一旦命中，就会安排通知。  
 所以后台化并不意味着系统放弃理解这个任务，而是转成“低打扰、持续观察”的模式。
 
-### 22.9 完成后的清理链
+### 20.9 完成后的清理链
 
 后台任务完成时，大致会经历：
 
@@ -2377,7 +2352,7 @@ shellCommand.result resolve
 
 这说明 Bash 后台任务最终也会重新回到“消息驱动”的主系统里。
 
-### 22.10 背景 Bash 任务和 query 主循环如何重新接上
+### 20.10 背景 Bash 任务和 query 主循环如何重新接上
 
 这一条链在产品层面很重要：
 
@@ -2401,7 +2376,7 @@ query
 
 - 异步任务通知路径
 
-### 22.11 这一层的本质
+### 20.11 这一层的本质
 
 把 `runShellCommand(...)` 压缩成一句话就是：
 
@@ -2416,7 +2391,7 @@ query
 - 一个带任务系统的执行后端
 - Agent 能力里最接近操作系统调度层的一环
 
-## 23. 再往下看时，整个项目最深的闭环是什么
+## 21. 再往下看时，整个项目最深的闭环是什么
 
 如果把前面所有细化内容重新压缩成一条最深闭环，可以写成：
 
@@ -2444,14 +2419,7 @@ query
 
 前两层决定“该不该做”，后一层负责“怎么做完并把结果带回来”。
 
-如果还要继续深挖，下一轮最值得继续拆的两个文件会是：
-
-- [`utils/permissions/yoloClassifier.ts`](../utils/permissions/yoloClassifier.ts)
-  - 重点拆 prompt 组装、XML response 解析、telemetry 字段
-- [`tasks/LocalShellTask/LocalShellTask.tsx`](../tasks/LocalShellTask/LocalShellTask.tsx)
-  - 重点拆任务表、watchdog、notification payload 和状态迁移
-
-## 24. 补漏一：slash command 真正落地执行链
+## 22. 补漏一：slash command 真正落地执行链
 
 回看整份文档后，输入链虽然已经写到：
 
@@ -2485,7 +2453,7 @@ processUserInputBase(...)
 -> shouldQuery ? 进入 query() : 本地结束
 ```
 
-### 24.1 `processSlashCommand(...)` 先做“到底是不是命令”判定
+### 22.1 `processSlashCommand(...)` 先做“到底是不是命令”判定
 
 这一层很重要，因为输入长得像 `/xxx`，不代表它一定真是 slash command。
 
@@ -2508,7 +2476,7 @@ processUserInputBase(...)
 
 这说明 slash command 解析器不是一个生硬路由器，而是带“回退到普通 prompt”的容错层。
 
-### 24.2 `getMessagesForSlashCommand(...)` 才是真正的分发中心
+### 22.2 `getMessagesForSlashCommand(...)` 才是真正的分发中心
 
 一旦确认命令存在，核心分发会进入：
 
@@ -2526,7 +2494,7 @@ processUserInputBase(...)
 这类命令只能给模型通过 `SkillTool` 用，用户手敲 `/name` 不允许直接执行。  
 因此 slash command 系统和 skill 系统虽然共用 `Command` 抽象，但入口权限并不一样。
 
-### 24.3 `local-jsx` 分支：命令先渲染 UI，再通过 `onDone(...)` 产出消息
+### 22.3 `local-jsx` 分支：命令先渲染 UI，再通过 `onDone(...)` 产出消息
 
 `command.type === 'local-jsx'` 时，链路是：
 
@@ -2556,7 +2524,7 @@ getMessagesForSlashCommand(...)
 
 因此 `local-jsx` 本质上是一个“小型本地状态机命令”，不是单次函数调用。
 
-### 24.4 `local` 分支：命令本地执行，但结果会被包装成消息
+### 22.4 `local` 分支：命令本地执行，但结果会被包装成消息
 
 `command.type === 'local'` 时，链路大致是：
 
@@ -2585,7 +2553,7 @@ getMessagesForSlashCommand(...)
 
 所以 `local` 命令虽然不进主模型，但结果仍然会被转写进统一消息协议。
 
-### 24.5 `/compact` 是 slash command 和 compact 子系统的连接点
+### 22.5 `/compact` 是 slash command 和 compact 子系统的连接点
 
 这一点之前文档只在 compact 侧提过，没有从输入侧讲清楚。
 
@@ -2612,7 +2580,7 @@ local slash command
 - 直接替换消息面
 - 再让后续回合在新上下文上继续
 
-### 24.6 `prompt` 分支：slash command 展开成 prompt，再继续 query
+### 22.6 `prompt` 分支：slash command 展开成 prompt，再继续 query
 
 `command.type === 'prompt'` 时，链路会进入 prompt command 的展开逻辑。  
 可以把它理解成：
@@ -2638,7 +2606,7 @@ local slash command
 - `model`
 - `effort`
 
-### 24.7 `shouldQuery` 是 slash command 与 query 主循环之间的硬边界
+### 22.7 `shouldQuery` 是 slash command 与 query 主循环之间的硬边界
 
 `processSlashCommand(...)` 最终一定会返回：
 
@@ -2675,7 +2643,7 @@ local slash command
 
 - 这个输入最后是否要进入模型主循环
 
-### 24.8 `nextInput / submitNextInput` 让 slash command 能串起后续输入
+### 22.8 `nextInput / submitNextInput` 让 slash command 能串起后续输入
 
 这是之前文档里完全没写到的一层。
 
@@ -2691,7 +2659,7 @@ local slash command
 
 所以有些 slash command 实际上是在编排多步交互，而不是只完成当前一步。
 
-### 24.9 这一层补完后的结论
+### 22.9 这一层补完后的结论
 
 把 slash command 执行链压缩成一句话：
 
@@ -2701,7 +2669,7 @@ slash command 系统不是简单路由，
 统一转换成消息、状态更新和可选 query 继续执行的输入调度层
 ```
 
-## 25. 补漏二：`queryLoop` 的 compact / 恢复 / stop hooks 状态机
+## 23. 补漏二：`queryLoop` 的 compact / 恢复 / stop hooks 状态机
 
 前面的文档已经写了：
 
@@ -2741,7 +2709,7 @@ queryLoop(state)
    -> 下一轮
 ```
 
-### 25.1 进入 API 前，`queryLoop` 先跑四层上下文治理
+### 23.1 进入 API 前，`queryLoop` 先跑四层上下文治理
 
 在真正请求模型前，`queryLoop()` 会依次处理：
 
@@ -2766,7 +2734,7 @@ queryLoop(state)
 
 所以 `query()` 每轮真正送给模型的 `messagesForQuery`，通常已经不是 REPL 原始消息数组。
 
-### 25.2 `autocompact` 成功后，不是“结束本轮”，而是“在新消息面上继续本轮”
+### 23.2 `autocompact` 成功后，不是“结束本轮”，而是“在新消息面上继续本轮”
 
 这一点很容易误解。
 
@@ -2782,7 +2750,7 @@ buildPostCompactMessages(compactionResult)
 也就是说，compact 不是一个额外旁路，而是当前回合内部的一次状态替换。  
 这就是为什么压缩后模型还能无缝继续当前任务。
 
-### 25.3 withheld error 恢复链：413 和 media error 不会立刻浮到用户面前
+### 23.3 withheld error 恢复链：413 和 media error 不会立刻浮到用户面前
 
 在流式响应完成后，如果最后一条 assistant message 是：
 
@@ -2806,7 +2774,7 @@ media-size error
 
 这意味着用户看到的很多“没报错但系统自己继续了一轮”，底层其实是 `queryLoop` 在做自动恢复。
 
-### 25.4 max_output_tokens 也有自己的重试子链
+### 23.4 max_output_tokens 也有自己的重试子链
 
 如果最后一条是 `max_output_tokens` 相关错误，链路又不一样：
 
@@ -2821,7 +2789,7 @@ media-size error
 
 所以 `queryLoop` 自己内含了一套“截断续跑协议”。
 
-### 25.5 `stop hooks` 是“模型回复后、是否允许继续”的最后一道闸
+### 23.5 `stop hooks` 是“模型回复后、是否允许继续”的最后一道闸
 
 正常 assistant 响应结束后，`queryLoop()` 会跑：
 
@@ -2849,7 +2817,7 @@ media-size error
 
 - “模型响应后的策略审查器”
 
-### 25.6 stop-hook blocking 为什么会形成新一轮 query
+### 23.6 stop-hook blocking 为什么会形成新一轮 query
 
 当 stop hook 返回 blocking errors 时，`queryLoop()` 会构造一个新的 `State`：
 
@@ -2866,7 +2834,7 @@ media-size error
 
 这一步很关键，它解释了为什么某些 hook 看起来像“自动打回重做”。
 
-### 25.7 中断和 streamingToolExecutor 也有补全逻辑
+### 23.7 中断和 streamingToolExecutor 也有补全逻辑
 
 如果流式阶段中途中断，`queryLoop()` 会先处理：
 
@@ -2883,7 +2851,7 @@ media-size error
 
 所以即使用户打断，本轮消息协议也尽量保持闭合。
 
-### 25.8 这一块补完后，`queryLoop` 的本质更准确了
+### 23.8 这一块补完后，`queryLoop` 的本质更准确了
 
 之前可以把它粗略说成“模型主循环”，但补完整后更准确的说法应该是：
 
@@ -2898,25 +2866,203 @@ queryLoop 不是单纯的 LLM 调用循环，
 - `queryLoop` 决定这次如何安全、可恢复地跑完整轮
 - 工具层决定真实副作用如何执行并回流
 
-## 26. 这轮 review 后仍然相对薄弱的两块
+## 24. `StreamingToolExecutor` 深入调用链
 
-补完这一轮后，主执行链已经比较完整了，但仍有两处只覆盖到“入口级”，还没拆成独立子图：
+此前文档已经提到：
 
-1. `StreamingToolExecutor`
-   - 流式 tool_use 到并发执行、剩余结果补齐、synthetic tool_result 的细节还没单独展开
-2. `services/compact/compact.ts`
-   - 目前主要站在 `queryLoop` 视角引用了 compact，尚未把 pre/post compact hooks、附件恢复、skill 内容保留、plan mode 保留链单独画出来
+- `queryLoop()` 在 streaming 模式下会创建 `StreamingToolExecutor`
+- 中断时会调用 `getRemainingResults()` 补齐 `tool_result`
 
-如果继续深挖，我建议下一轮优先补第 2 条，因为它正好能把：
+但还没有把它内部的并发和顺序策略拆开。  
+对应文件：
 
-- `/compact`
-- `autocompact`
-- `reactive compact`
-- post-compact attachments / hooks / session memory
+- [`services/tools/StreamingToolExecutor.ts`](../services/tools/StreamingToolExecutor.ts)
 
-彻底闭成一张完整子图。
+主链可以压成：
 
-## 27. `tasks/LocalShellTask/LocalShellTask.tsx` 深入调用链
+```text
+queryLoop()
+-> new StreamingToolExecutor(tools, canUseTool, toolUseContext)
+-> assistant 流中不断出现 tool_use block
+-> addTool(block, assistantMessage)
+-> processQueue()
+-> executeTool(tool)
+-> runToolUse(...)
+-> 收集 progress / final tool_result / contextModifier
+-> 按收到顺序依次 yield
+-> 若中断/错误/fallback
+   -> getRemainingResults()
+   -> 生成 synthetic tool_result
+```
+
+### 24.1 `StreamingToolExecutor` 维护的是“按接收顺序排列的工具队列”
+
+内部核心状态是：
+
+- `tools: TrackedTool[]`
+- `toolUseContext`
+- `hasErrored`
+- `erroredToolDescription`
+- `siblingAbortController`
+- `discarded`
+
+每个 `TrackedTool` 又带：
+
+- `id`
+- `block`
+- `assistantMessage`
+- `status`
+- `isConcurrencySafe`
+- `pendingProgress`
+- `results`
+- `contextModifiers`
+
+所以它不是“来一个工具就立刻 fire-and-forget”，而是：
+
+- 先把所有流式到达的工具块登记进一个有序执行表
+
+### 24.2 `addTool(...)` 先判断工具是否存在，再推断并发安全性
+
+调用链是：
+
+```text
+addTool(block, assistantMessage)
+-> findToolByName(...)
+-> inputSchema.safeParse(block.input)
+-> toolDefinition.isConcurrencySafe(parsedInput)
+-> push TrackedTool(status='queued')
+-> processQueue()
+```
+
+如果工具名根本不存在，它不会抛异常，而是直接构造一条已完成的错误 `tool_result`。  
+所以 streaming 执行器本身就承担了一部分“协议自愈”责任。
+
+### 24.3 并发策略不是全局并发，而是“并发安全工具可以并跑，非并发工具必须独占”
+
+核心判定在：
+
+- `canExecuteTool(isConcurrencySafe)`
+
+规则是：
+
+1. 当前没有正在执行的工具
+   - 任何工具都可以启动
+2. 当前已有执行中的工具
+   - 只有当新工具 `isConcurrencySafe === true`
+   - 且所有正在执行的工具也都 `isConcurrencySafe === true`
+   - 才允许并发启动
+
+所以这里不是简单的“最大并发数 N”，而是：
+
+- 基于工具语义的并发隔离
+
+### 24.4 `processQueue()` 的关键不是快，而是保证顺序语义
+
+`processQueue()` 会顺序遍历 `tools`：
+
+- `queued` 就尝试启动
+- 如果遇到一个不能启动的非并发工具，就直接停止往后看
+
+这意味着后面的并发安全工具，也不会越过前面的独占工具抢跑。  
+因此它保证的是：
+
+- 结果输出顺序不打乱
+- 独占工具不会被后来的安全工具“穿透”
+
+### 24.5 `executeTool(...)` 会把工具执行变成三类产物
+
+内部可以把结果分成三类：
+
+1. `pendingProgress`
+   - 进度消息
+   - 需要尽快往外吐
+2. `results`
+   - 最终 `tool_result`
+3. `contextModifiers`
+   - 对 `ToolUseContext` 的增量修改
+
+也就是说，流式工具执行器不仅要处理“消息”，还要处理：
+
+- 工具对后续上下文的累积影响
+
+### 24.6 sibling abort：一个 Bash 并发失败时，要尽快杀掉兄弟进程
+
+执行器专门创建了：
+
+- `siblingAbortController = createChildAbortController(toolUseContext.abortController)`
+
+注释里写得很明确：
+
+- 当某个 Bash 工具报错时
+- 并发中的同级子进程要尽快停掉
+- 但不能直接把父级 `abortController` 也打掉
+
+所以它做的是：
+
+- 同批工具间的局部熔断
+- 而不是整轮 query 级别的硬中断
+
+### 24.7 synthetic error message 是 streaming 失败恢复的关键
+
+当某个工具不该继续真实执行时，执行器不会让 transcript 留空，而会造一条 synthetic `tool_result`。  
+来源主要有三类：
+
+1. `sibling_error`
+2. `user_interrupted`
+3. `streaming_fallback`
+
+其中：
+
+- `user_interrupted`
+  - 会用 `REJECT_MESSAGE`
+- `streaming_fallback`
+  - 明确写成“tool execution discarded”
+
+这保证了即使 streaming 失败或被打断，assistant 先前发出的 `tool_use` 也不会悬空。
+
+### 24.8 `discard()` 不是取消父流程，而是放弃这次 streaming 尝试的结果
+
+`discard()` 只会把：
+
+- `discarded = true`
+
+后续 `getAbortReason(...)` 就会把尚未完成的工具映射成：
+
+- `streaming_fallback`
+
+所以它的语义不是：
+
+- “整轮结束”
+
+而是：
+
+- “这次 streaming attempt 的工具结果不要再信了，补 synthetic result 收尾”
+
+### 24.9 中断语义还会区分工具自己的 `interruptBehavior()`
+
+`getAbortReason(...)` 里对用户中断做了细分：
+
+- 如果 `abortController.reason === 'interrupt'`
+- 只有 `interruptBehavior() === 'cancel'` 的工具才会被取消
+
+否则：
+
+- 返回 `null`
+- 让这类工具继续执行
+
+所以流式工具执行器不是简单响应 Esc，而是尊重工具本身声明的中断语义。
+
+### 24.10 这一层补完后的准确定位
+
+把 `StreamingToolExecutor` 压缩成一句话：
+
+```text
+它是 query 流式 tool_use 模式下的“有序并发执行器 + 协议修复器”，
+负责在不打乱 transcript 语义的前提下并跑安全工具，并在错误、
+中断或 fallback 时补齐 synthetic tool_result
+```
+
+## 25. `tasks/LocalShellTask/LocalShellTask.tsx` 深入调用链
 
 前面的文档已经提到：
 
@@ -2946,7 +3092,7 @@ runShellCommand(...)
 -> evictTaskOutput(taskId)
 ```
 
-### 27.1 这个文件真正维护的是 `AppState.tasks` 里的 shell 任务状态
+### 25.1 这个文件真正维护的是 `AppState.tasks` 里的 shell 任务状态
 
 无论前台还是后台，`LocalShellTask` 都会把任务实体注册进：
 
@@ -2971,7 +3117,7 @@ runShellCommand(...)
 
 - shell 任务在全局状态树里的注册与迁移中心
 
-### 27.2 `spawnShellTask(...)`：一开始就按后台任务托管
+### 25.2 `spawnShellTask(...)`：一开始就按后台任务托管
 
 这条链对应“显式后台化”或“直接后台 spawn”的路径：
 
@@ -2997,7 +3143,7 @@ spawnShellTask(input, context)
    - 这不是“先前台再切换”
    - 而是直接进入后台托管路径
 
-### 27.3 `registerForeground(...)`：只登记，不接管完成态
+### 25.3 `registerForeground(...)`：只登记，不接管完成态
 
 这条链比 `spawnShellTask(...)` 更容易被忽略。
 
@@ -3025,7 +3171,7 @@ registerForeground(...)
 - 先把一个正在前台跑的长任务记进任务表里
 - 为后续可能的后台切换做准备
 
-### 27.4 前台转后台有两条不同子链
+### 25.4 前台转后台有两条不同子链
 
 当前台命令后来决定转后台时，有两个入口：
 
@@ -3085,7 +3231,7 @@ backgroundExistingForegroundTask(...)
 
 所以它是一个“避免重复注册和重复副作用”的竞态收束函数。
 
-### 27.5 `backgroundAll(...)`：批量切换不仅管 Bash，还管 Agent
+### 25.5 `backgroundAll(...)`：批量切换不仅管 Bash，还管 Agent
 
 `backgroundAll(...)` 做的不是简单遍历 bash：
 
@@ -3100,7 +3246,7 @@ backgroundAll(...)
 也就是说，在 UI 上 `Ctrl+B` 这类动作对应的其实是一个跨任务类型的批量迁移器。  
 它不只作用于 shell，也同时作用于 agent task。
 
-### 27.6 `startStallWatchdog(...)` 的逻辑比“超时提醒”严格得多
+### 25.6 `startStallWatchdog(...)` 的逻辑比“超时提醒”严格得多
 
 这一层之前只提了用途，没有拆机制。
 
@@ -3126,7 +3272,7 @@ startStallWatchdog(taskId, ...)
 - “慢”不会触发提醒
 - “像卡在交互提示上”才会提醒
 
-### 27.7 `looksLikePrompt(...)` 用的是最后一行模式匹配
+### 25.7 `looksLikePrompt(...)` 用的是最后一行模式匹配
 
 `looksLikePrompt(...)` 不分析整段输出，只看 tail 的最后一行，匹配例如：
 
@@ -3143,7 +3289,7 @@ startStallWatchdog(taskId, ...)
 
 - 可能真的被终端交互卡住、而模型有能力改写命令重试的那一类任务
 
-### 27.8 stall notification 为什么故意不带 `<status>`
+### 25.8 stall notification 为什么故意不带 `<status>`
 
 watchdog 触发时发的是一条：
 
@@ -3163,7 +3309,7 @@ watchdog 触发时发的是一条：
 
 - “任务已经结束”
 
-### 27.9 `enqueueShellNotification(...)` 先做 notified 去重，再发真正的完成通知
+### 25.9 `enqueueShellNotification(...)` 先做 notified 去重，再发真正的完成通知
 
 完成通知链路不是直接 enqueue，而是先：
 
@@ -3188,7 +3334,7 @@ enqueueShellNotification(...)
 
 所以完成通知不仅影响消息队列，也会影响提示建议系统。
 
-### 27.10 `markTaskNotified(...)` 是专门为竞态抑制准备的
+### 25.10 `markTaskNotified(...)` 是专门为竞态抑制准备的
 
 这个函数很小，但语义很重要：
 
@@ -3206,7 +3352,7 @@ markTaskNotified(taskId, setAppState)
 
 所以这是一个专门用于“通知抑制”的竞态闸门。
 
-### 27.11 完成态真正的收束链
+### 25.11 完成态真正的收束链
 
 无论是：
 
@@ -3246,7 +3392,7 @@ shellCommand.result.then(async result => {
 
 这条链说明，后台任务“结束”并不只是子进程退出，而是一个显式的多步收尾事务。
 
-### 27.12 `flushAndCleanup(...)` 为什么独立抽出来
+### 25.12 `flushAndCleanup(...)` 为什么独立抽出来
 
 `flushAndCleanup(...)` 很短，只做：
 
@@ -3262,7 +3408,7 @@ shellCommand.cleanup()
 
 也就是说，通知系统读到的 `outputPath`，默认应当已经是可稳定读取的结果，而不是一份还没 flush 完的半成品。
 
-### 27.13 `unregisterForeground(...)` 说明“没后台化就完成”的任务要从状态树移除
+### 25.13 `unregisterForeground(...)` 说明“没后台化就完成”的任务要从状态树移除
 
 如果前台长任务最后并没有被后台化，而是直接结束，那么：
 
@@ -3279,7 +3425,7 @@ shellCommand.cleanup()
 
 - 避免前台临时任务在状态树里残留成假后台任务
 
-### 27.14 这一层补完后的准确定位
+### 25.14 这一层补完后的准确定位
 
 把 `LocalShellTask.tsx` 压缩成一句话：
 
@@ -3298,20 +3444,239 @@ shellCommand.cleanup()
 - `LocalShellTask`
   - 决定后台任务怎样在全局状态树里生存、迁移、通知、收尾
 
-## 28. 更新后的薄弱点
+## 26. `services/compact/compact.ts` 深入调用链
 
-补完 `LocalShellTask` 后，当前文档还相对薄弱的重点基本收敛成两块：
+前面的文档已经从 `queryLoop()` 视角写过：
 
-1. `StreamingToolExecutor`
-   - 尤其是流式 `tool_use` 执行、残余 `tool_result` 补齐、并发边界
-2. `services/compact/compact.ts`
-   - 尤其是 pre/post compact hooks、附件恢复、skill/plan/session memory 保留链
-
-如果继续深挖，我还是建议优先补第 2 块，因为它能把：
-
-- `/compact`
-- `autocompact`
+- `autocompact(...)`
 - `reactive compact`
-- post-compact 恢复机制
+- `buildPostCompactMessages(...)`
 
-真正合成一张闭环图。
+但 `compact.ts` 本身内部其实还有一条完整的“压缩生产线”。  
+对应文件：
+
+- [`services/compact/compact.ts`](../services/compact/compact.ts)
+
+主链可以压成：
+
+```text
+compactConversation(...) / partialCompactConversation(...)
+-> executePreCompactHooks(...)
+-> streamCompactSummary(...)
+-> PTL retry 时 truncateHeadForPTLRetry(...)
+-> 清理 readFileState / nested memory
+-> createPostCompactFileAttachments(...)
+-> createAsyncAgentAttachmentsIfNeeded(...)
+-> createPlanAttachment / createPlanModeAttachment / createSkillAttachment
+-> 重新追加 deferred tools / agent listing / MCP instruction attachments
+-> processSessionStartHooks('compact')
+-> createCompactBoundaryMessage(...)
+-> summaryMessages
+-> executePostCompactHooks(...)
+-> buildPostCompactMessages(...)
+```
+
+### 26.1 `buildPostCompactMessages(...)` 定义了 compact 后消息面的标准形状
+
+这个函数很小，但很关键：
+
+```text
+boundaryMarker
+-> summaryMessages
+-> messagesToKeep（可选）
+-> attachments
+-> hookResults
+```
+
+所以 compact 结果不是“只剩一条总结”，而是一组结构化消息面重建结果。
+
+### 26.2 `compactConversation(...)` 的第一步不是摘要，而是 pre-compact hooks
+
+真正的入口链是：
+
+```text
+compactConversation(...)
+-> onCompactProgress(hooks_start: pre_compact)
+-> executePreCompactHooks(...)
+-> mergeHookInstructions(...)
+-> getCompactPrompt(customInstructions)
+-> createUserMessage(summaryRequest)
+-> streamCompactSummary(...)
+```
+
+这说明 compact 的 prompt 并不是固定模板，而是会先经过 hook 层改写。  
+因此 compact 子系统本身也是可插拔的。
+
+### 26.3 compact 自己也有 prompt-too-long 重试链
+
+`streamCompactSummary(...)` 返回的内容如果本身就是 PTL 错误，  
+`compactConversation(...)` 不会立刻失败，而会：
+
+```text
+truncateHeadForPTLRetry(messagesToSummarize, summaryResponse)
+-> 缩短待摘要消息
+-> 重写 retryCacheSafeParams.forkContextMessages
+-> 再次 streamCompactSummary(...)
+```
+
+所以 compact 本身也内建了一层“摘要请求的自恢复”。
+
+### 26.4 compact 成功后，第一件事是清理旧上下文缓存
+
+得到 summary 后，链路会先做：
+
+- `preCompactReadFileState = cacheToObject(context.readFileState)`
+- `context.readFileState.clear()`
+- `context.loadedNestedMemoryPaths?.clear()`
+
+这一步的语义是：
+
+- 旧上下文已经被压缩
+- 文件读取缓存和嵌套 memory 路径也要重新建立
+
+所以 compact 不只是消息数组变化，也会重置一部分运行时缓存。
+
+### 26.5 post-compact attachments 是 compact 子系统真正复杂的部分
+
+compact 后不是只保留 summary，还会并行重建一批附件：
+
+1. `createPostCompactFileAttachments(...)`
+2. `createAsyncAgentAttachmentsIfNeeded(...)`
+3. `createPlanAttachmentIfNeeded(...)`
+4. `createPlanModeAttachmentIfNeeded(...)`
+5. `createSkillAttachmentIfNeeded(...)`
+
+它们分别保证：
+
+- 最近文件上下文
+- 异步 agent 状态
+- plan 内容
+- 当前 plan mode 约束
+- 已调用 skill 的内容
+
+在 compact 后仍然能被模型继续看到。
+
+### 26.6 compact 还会重新广播 delta attachments
+
+除了恢复显式附件，`compactConversation(...)` 还会重新附加：
+
+- `getDeferredToolsDeltaAttachment(...)`
+- `getAgentListingDeltaAttachment(...)`
+- `getMcpInstructionsDeltaAttachment(...)`
+
+原因是：
+
+- compaction 吃掉了先前的 delta attachments
+- post-compact 第一轮需要重新拿到工具、agent、MCP 的最新上下文
+
+所以 compact 后的“新世界状态”不是靠 summary 单独承载，而是靠：
+
+- summary
+- attachments
+- delta attachments
+
+一起重建。
+
+### 26.7 `processSessionStartHooks('compact')` 说明 compact 后要像“新会话开局”一样重新注入一层钩子结果
+
+这一步在结构上很重要：
+
+```text
+onCompactProgress(hooks_start: session_start)
+-> processSessionStartHooks('compact', { model })
+-> hookMessages
+```
+
+这说明 compact 后的下一轮，系统会把压缩后的消息面当作一个“新起点”。  
+因此 session-start hooks 不只在启动时跑，也会在 compact 后重新跑一次。
+
+### 26.8 boundary marker 不只是分隔线，还携带恢复元数据
+
+`createCompactBoundaryMessage(...)` 创建的 boundary marker 会被进一步补充：
+
+- `preCompactDiscoveredTools`
+- `preservedSegment`（partial compact 路径）
+
+这意味着 compact boundary 不只是 UI 上的一条分隔线，而是：
+
+- 后续恢复 preserved segment
+- 保留已发现工具集合
+- 维护 transcript 连通性
+
+的元数据承载点。
+
+### 26.9 `partialCompactConversation(...)` 和全量 compact 的差异在于“保哪一段”
+
+部分压缩有两个方向：
+
+1. `from`
+   - 总结 pivot 之后
+   - 保留前缀
+2. `up_to`
+   - 总结 pivot 之前
+   - 保留后缀
+
+因此它会额外维护：
+
+- `messagesToKeep`
+- `annotateBoundaryWithPreservedSegment(...)`
+
+这样 loader 才能把：
+
+- boundary
+- kept messages
+- 原有 parent/child 关系
+
+重新接起来。
+
+### 26.10 full compact 和 partial compact 共享一条“后处理骨架”
+
+无论是：
+
+- `compactConversation(...)`
+- `partialCompactConversation(...)`
+
+都会共享这些后处理步骤：
+
+- 清理 read/memory 状态
+- 恢复 file/agent/plan/skill attachments
+- 重新广播 delta attachments
+- 跑 `processSessionStartHooks('compact')`
+- 跑 `executePostCompactHooks(...)`
+- 返回标准 `CompactionResult`
+
+也就是说，差别主要在：
+
+- 摘要哪段消息
+- 哪段 `messagesToKeep`
+- boundary 如何标 preserved segment
+
+而不是后半段恢复链。
+
+### 26.11 `executePostCompactHooks(...)` 是 compact 结束前的最后一层策略注入
+
+在结果返回前还会执行：
+
+```text
+executePostCompactHooks({
+  trigger,
+  compactSummary: summary,
+})
+```
+
+它产出的 `userDisplayMessage` 会和 pre-compact hooks 的展示信息拼在一起。  
+所以 compact 前后都允许 hook 参与：
+
+- 改 prompt
+- 改显示
+- 改后续行为提示
+
+### 26.12 这一层补完后的准确定位
+
+把 `services/compact/compact.ts` 压缩成一句话：
+
+```text
+它不是一个“把历史总结一下”的简单工具，
+而是一条负责生成摘要、处理 PTL 重试、清理旧缓存、恢复关键附件、
+重新广播系统 delta、并通过 boundary 元数据重建 post-compact 世界状态的上下文重构流水线
+```
