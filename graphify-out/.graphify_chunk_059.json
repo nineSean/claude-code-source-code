@@ -1,0 +1,17 @@
+{"nodes":[
+{"id":"utils/shell/powershellDetection.ts","type":"module","name":"powershell detection","source_file":"utils/shell/powershellDetection.ts"},
+{"id":"utils/shell/bashProvider.ts","type":"module","name":"bash provider","source_file":"utils/shell/bashProvider.ts"},
+{"id":"utils/shell/outputLimits.ts","type":"module","name":"output limits","source_file":"utils/shell/outputLimits.ts"},
+{"id":"utils/shell/specPrefix.ts","type":"module","name":"spec prefix","source_file":"utils/shell/specPrefix.ts"},
+{"id":"utils/shell/readOnlyCommandValidation.ts","type":"module","name":"read only command validation","source_file":"utils/shell/readOnlyCommandValidation.ts"},
+{"id":"utils/shell/resolveDefaultShell.ts","type":"module","name":"resolve default shell","source_file":"utils/shell/resolveDefaultShell.ts"},
+{"id":"utils/shell/powershellProvider.ts","type":"module","name":"powershell provider","source_file":"utils/shell/powershellProvider.ts"},
+{"id":"utils/shell/shellProvider.ts","type":"module","name":"shell provider","source_file":"utils/shell/shellProvider.ts"},
+{"id":"utils/shell/shellToolUtils.ts","type":"module","name":"shell tool utils","source_file":"utils/shell/shellToolUtils.ts"}
+],"edges":[
+{"source":"utils/shell/powershellDetection.ts","target":"utils/shell/powershellProvider.ts","relation":"conceptually_related_to","confidence_score":0.98,"extraction_type":"EXTRACTED","source_file":"utils/shell/powershellDetection.ts"},
+{"source":"utils/shell/bashProvider.ts","target":"utils/shell/shellProvider.ts","relation":"shares_data_with","confidence_score":0.99,"extraction_type":"EXTRACTED","source_file":"utils/shell/bashProvider.ts"},
+{"source":"utils/shell/readOnlyCommandValidation.ts","target":"utils/shell/shellToolUtils.ts","relation":"conceptually_related_to","confidence_score":0.94,"extraction_type":"EXTRACTED","source_file":"utils/shell/readOnlyCommandValidation.ts"},
+{"source":"utils/shell/resolveDefaultShell.ts","target":"utils/shell/shellProvider.ts","relation":"shares_data_with","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"utils/shell/resolveDefaultShell.ts"},
+{"source":"utils/shell/specPrefix.ts","target":"utils/shell/outputLimits.ts","relation":"conceptually_related_to","confidence_score":0.72,"extraction_type":"INFERRED","source_file":"utils/shell/specPrefix.ts"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

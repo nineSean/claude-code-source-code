@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>文件级调用关系图</title>
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<style>
+:root {
+  --bg: #f5f1e8;
+  --panel: #fffdf8;
+  --line: #d8cdb8;
+  --text: #2a241b;
+  --muted: #6f6558;
+  --accent: #a44d2f;
+  --accent-2: #2f6c7a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Menlo, Monaco, Consolas, monospace; background: radial-gradient(circle at top left, #fffaf1, var(--bg)); color: var(--text); }
+.layout { display: grid; grid-template-columns: 320px 1fr 360px; height: 100vh; }
+.panel { border-right: 1px solid var(--line); background: rgba(255,253,248,0.94); overflow: auto; }
+.panel.right { border-right: 0; border-left: 1px solid var(--line); }
+.section { padding: 16px; border-bottom: 1px solid var(--line); }
+.section h2, .section h3 { margin: 0 0 10px; font-size: 14px; }
+.small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+input[type="search"], input[type="range"] { width: 100%; }
+#graph { width: 100%; height: 100vh; }
+.stat { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; border-bottom: 1px dashed #ece2cf; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fffaf2; font-size: 12px; }
+.item strong { color: var(--accent); }
+.badge { display: inline-block; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 11px; color: var(--muted); margin-right: 6px; margin-bottom: 6px; }
+.path { color: var(--accent-2); word-break: break-all; }
+.examples { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.examples li { margin-bottom: 6px; }
+.legend-row { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 6px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; }
+button { border: 1px solid var(--line); background: #fff; color: var(--text); padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+button:hover { background: #f8f0e2; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="panel">
+    <div class="section">
+      <h2>文件级调用图</h2>
+      <div class="small">只保留跨文件 <code>calls</code> 边。文件内调用不画边，作为节点统计保留。</div>
+    </div>
+    <div class="section">
+      <h3>过滤</h3>
+      <label class="small">最小调用次数: <span id="threshold-value">1</span></label>
+      <input id="threshold" type="range" min="1" max="7" value="1" />
+      <div class="small" style="margin-top:8px;">搜索文件</div>
+      <input id="search" type="search" placeholder="例如 main.tsx / utils/config.ts" />
+      <div style="margin-top:10px;"><button id="fit-btn">重置视图</button></div>
+    </div>
+    <div class="section">
+      <h3>摘要</h3>
+      <div class="stat"><span>跨文件边</span><strong>22</strong></div>
+      <div class="stat"><span>涉及文件</span><strong>28</strong></div>
+      <div class="stat"><span>最大边权</span><strong>7</strong></div>
+    </div>
+    <div class="section">
+      <h3>图例</h3>
+      <div class="legend-row"><span class="swatch" style="background:#a44d2f"></span><span>节点越大，跨文件调用总量越高</span></div>
+      <div class="legend-row"><span class="swatch" style="background:#2f6c7a"></span><span>边越粗，文件间调用次数越多</span></div>
+    </div>
+    <div class="section">
+      <h3>文件内调用最多</h3>
+      <div id="self-calls" class="list"></div>
+    </div>
+  </aside>
+  <main id="graph"></main>
+  <aside class="panel right">
+    <div class="section">
+      <h3>详情</h3>
+      <div id="details" class="small">点击节点看文件统计，点击边看文件之间的函数调用样例。</div>
+    </div>
+  </aside>
+</div>
+<script>
+const payload = {"summary": {"source_graph": "graphify-out/graph.json", "description": "File-level cross-file call graph aggregated from function-level calls edges. Self-file calls excluded from edges and kept as node metadata.", "cross_file_edges": 22, "files_in_graph": 28, "self_call_top": [{"file": "utils/bash/bashParser.ts", "count": 411}, {"file": "utils/sessionStorage.ts", "count": 194}, {"file": "native-ts/yoga-layout/index.ts", "count": 142}, {"file": "utils/Cursor.ts", "count": 114}, {"file": "utils/messages.ts", "count": 80}, {"file": "utils/auth.ts", "count": 76}, {"file": "utils/plugins/marketplaceManager.ts", "count": 70}, {"file": "utils/tasks.ts", "count": 55}, {"file": "utils/nativeInstaller/installer.ts", "count": 51}, {"file": "utils/bash/ast.ts", "count": 49}, {"file": "utils/plugins/pluginLoader.ts", "count": 48}, {"file": "utils/permissions/filesystem.ts", "count": 47}, {"file": "utils/git/gitFilesystem.ts", "count": 47}, {"file": "services/mcp/config.ts", "count": 45}, {"file": "services/mcp/auth.ts", "count": 45}, {"file": "utils/hooks.ts", "count": 44}, {"file": "utils/telemetry/sessionTracing.ts", "count": 43}, {"file": "native-ts/color-diff/index.ts", "count": 43}, {"file": "utils/permissions/permissionSetup.ts", "count": 42}, {"file": "ink/screen.ts", "count": 41}], "edge_weight_thresholds": {"1": 22, "2": 9, "3": 4}}, "nodes": [{"id": "components/Settings/Config.tsx", "label": "Config.tsx", "path": "components/Settings/Config.tsx", "group": "components", "incoming_calls": 1, "outgoing_calls": 7, "self_calls": 2, "total_cross_calls": 8}, {"id": "native-ts/color-diff/index.ts", "label": "index.ts", "path": "native-ts/color-diff/index.ts", "group": "native-ts", "incoming_calls": 0, "outgoing_calls": 2, "self_calls": 43, "total_cross_calls": 2}, {"id": "native-ts/yoga-layout/index.ts", "label": "index.ts", "path": "native-ts/yoga-layout/index.ts", "group": "native-ts", "incoming_calls": 2, "outgoing_calls": 0, "self_calls": 142, "total_cross_calls": 2}, {"id": "services/MagicDocs/prompts.ts", "label": "prompts.ts", "path": "services/MagicDocs/prompts.ts", "group": "services", "incoming_calls": 0, "outgoing_calls": 1, "self_calls": 3, "total_cross_calls": 1}, {"id": "services/SessionMemory/prompts.ts", "label": "prompts.ts", "path": "services/SessionMemory/prompts.ts", "group": "services", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 6, "total_cross_calls": 1}, {"id": "services/policyLimits/index.ts", "label": "index.ts", "path": "services/policyLimits/index.ts", "group": "services", "incoming_calls": 3, "outgoing_calls": 3, "self_calls": 28, "total_cross_calls": 6}, {"id": "services/remoteManagedSettings/index.ts", "label": "index.ts", "path": "services/remoteManagedSettings/index.ts", "group": "services", "incoming_calls": 3, "outgoing_calls": 2, "self_calls": 8, "total_cross_calls": 5}, {"id": "services/settingsSync/index.ts", "label": "index.ts", "path": "services/settingsSync/index.ts", "group": "services", "incoming_calls": 0, "outgoing_calls": 2, "self_calls": 14, "total_cross_calls": 2}, {"id": "services/teamMemorySync/index.ts", "label": "index.ts", "path": "services/teamMemorySync/index.ts", "group": "services", "incoming_calls": 2, "outgoing_calls": 1, "self_calls": 21, "total_cross_calls": 3}, {"id": "tools/AgentTool/prompt.ts", "label": "prompt.ts", "path": "tools/AgentTool/prompt.ts", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 1, "total_cross_calls": 1}, {"id": "tools/BashTool/UI.tsx", "label": "UI.tsx", "path": "tools/BashTool/UI.tsx", "group": "tools", "incoming_calls": 0, "outgoing_calls": 5, "self_calls": 0, "total_cross_calls": 5}, {"id": "tools/BashTool/modeValidation.ts", "label": "modeValidation.ts", "path": "tools/BashTool/modeValidation.ts", "group": "tools", "incoming_calls": 2, "outgoing_calls": 0, "self_calls": 2, "total_cross_calls": 2}, {"id": "tools/BashTool/pathValidation.ts", "label": "pathValidation.ts", "path": "tools/BashTool/pathValidation.ts", "group": "tools", "incoming_calls": 0, "outgoing_calls": 1, "self_calls": 11, "total_cross_calls": 1}, {"id": "tools/BashTool/prompt.ts", "label": "prompt.ts", "path": "tools/BashTool/prompt.ts", "group": "tools", "incoming_calls": 3, "outgoing_calls": 0, "self_calls": 6, "total_cross_calls": 3}, {"id": "tools/FileEditTool/prompt.ts", "label": "prompt.ts", "path": "tools/FileEditTool/prompt.ts", "group": "tools", "incoming_calls": 0, "outgoing_calls": 1, "self_calls": 2, "total_cross_calls": 1}, {"id": "tools/FileReadTool/UI.tsx", "label": "UI.tsx", "path": "tools/FileReadTool/UI.tsx", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 2, "total_cross_calls": 1}, {"id": "tools/FileWriteTool/UI.tsx", "label": "UI.tsx", "path": "tools/FileWriteTool/UI.tsx", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 1, "total_cross_calls": 1}, {"id": "tools/FileWriteTool/prompt.ts", "label": "prompt.ts", "path": "tools/FileWriteTool/prompt.ts", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 0, "total_cross_calls": 1}, {"id": "tools/MCPTool/UI.tsx", "label": "UI.tsx", "path": "tools/MCPTool/UI.tsx", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 4, "total_cross_calls": 1}, {"id": "tools/PowerShellTool/modeValidation.ts", "label": "modeValidation.ts", "path": "tools/PowerShellTool/modeValidation.ts", "group": "tools", "incoming_calls": 0, "outgoing_calls": 2, "self_calls": 1, "total_cross_calls": 2}, {"id": "tools/PowerShellTool/pathValidation.ts", "label": "pathValidation.ts", "path": "tools/PowerShellTool/pathValidation.ts", "group": "tools", "incoming_calls": 5, "outgoing_calls": 1, "self_calls": 6, "total_cross_calls": 6}, {"id": "tools/PowerShellTool/prompt.ts", "label": "prompt.ts", "path": "tools/PowerShellTool/prompt.ts", "group": "tools", "incoming_calls": 2, "outgoing_calls": 0, "self_calls": 0, "total_cross_calls": 2}, {"id": "tools/TaskListTool/prompt.ts", "label": "prompt.ts", "path": "tools/TaskListTool/prompt.ts", "group": "tools", "incoming_calls": 0, "outgoing_calls": 7, "self_calls": 0, "total_cross_calls": 7}, {"id": "tools/TaskStopTool/UI.tsx", "label": "UI.tsx", "path": "tools/TaskStopTool/UI.tsx", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 0, "total_cross_calls": 1}, {"id": "tools/ToolSearchTool/prompt.ts", "label": "prompt.ts", "path": "tools/ToolSearchTool/prompt.ts", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 0, "total_cross_calls": 1}, {"id": "tools/WebSearchTool/UI.tsx", "label": "UI.tsx", "path": "tools/WebSearchTool/UI.tsx", "group": "tools", "incoming_calls": 1, "outgoing_calls": 0, "self_calls": 0, "total_cross_calls": 1}, {"id": "utils/config.ts", "label": "config.ts", "path": "utils/config.ts", "group": "utils", "incoming_calls": 7, "outgoing_calls": 1, "self_calls": 26, "total_cross_calls": 8}, {"id": "utils/permissions/pathValidation.ts", "label": "pathValidation.ts", "path": "utils/permissions/pathValidation.ts", "group": "utils", "incoming_calls": 1, "outgoing_calls": 4, "self_calls": 7, "total_cross_calls": 5}], "edges": [{"source": "components/Settings/Config.tsx", "target": "utils/config.ts", "weight": 7, "examples": [{"from": "saveGlobalConfig()", "to": "saveConfigWithLock()"}, {"from": "saveGlobalConfig()", "to": "writeThroughGlobalConfigCache()"}, {"from": "saveGlobalConfig()", "to": "getConfig()"}, {"from": "saveGlobalConfig()", "to": "removeProjectHistory()"}, {"from": "saveGlobalConfig()", "to": "saveConfig()"}, {"from": "saveGlobalConfig()", "to": "getOrCreateUserID()"}]}, {"source": "utils/permissions/pathValidation.ts", "target": "tools/PowerShellTool/pathValidation.ts", "weight": 4, "examples": [{"from": "formatDirectoryList()", "to": "checkPathConstraintsForStatement()"}, {"from": "expandTilde()", "to": "isDangerousRemovalRawPath()"}, {"from": "expandTilde()", "to": "checkDenyRuleForGuessedPath()"}, {"from": "validatePath()", "to": "checkPathConstraintsForStatement()"}]}, {"source": "services/policyLimits/index.ts", "target": "services/remoteManagedSettings/index.ts", "weight": 3, "examples": [{"from": "sortKeysDeep()", "to": "computeChecksumFromSettings()"}, {"from": "fetchWithRetry()", "to": "fetchRemoteManagedSettings()"}, {"from": "fetchWithRetry()", "to": "fetchAndLoadRemoteManagedSettings()"}]}, {"source": "tools/TaskListTool/prompt.ts", "target": "tools/BashTool/prompt.ts", "weight": 3, "examples": [{"from": "getPrompt()", "to": "getBackgroundUsageNote()"}, {"from": "getPrompt()", "to": "getMaxTimeoutMs()"}, {"from": "getPrompt()", "to": "getDefaultTimeoutMs()"}]}, {"source": "native-ts/color-diff/index.ts", "target": "native-ts/yoga-layout/index.ts", "weight": 2, "examples": [{"from": "defaultStyle()", "to": ".constructor()"}, {"from": "defaultStyle()", "to": ".reset()"}]}, {"source": "services/remoteManagedSettings/index.ts", "target": "services/policyLimits/index.ts", "weight": 2, "examples": [{"from": "clearRemoteManagedSettingsCache()", "to": "stopBackgroundPolling()"}, {"from": "loadRemoteManagedSettings()", "to": "startBackgroundPolling()"}]}, {"source": "services/settingsSync/index.ts", "target": "services/teamMemorySync/index.ts", "weight": 2, "examples": [{"from": "uploadUserSettingsInBackground()", "to": "isUsingOAuth()"}, {"from": "doDownloadUserSettings()", "to": "isUsingOAuth()"}]}, {"source": "tools/PowerShellTool/modeValidation.ts", "target": "tools/BashTool/modeValidation.ts", "weight": 2, "examples": [{"from": "isAcceptEditsAllowedCmdlet()", "to": "checkPermissionMode()"}, {"from": "isSymlinkCreatingCommand()", "to": "checkPermissionMode()"}]}, {"source": "tools/TaskListTool/prompt.ts", "target": "tools/PowerShellTool/prompt.ts", "weight": 2, "examples": [{"from": "getPrompt()", "to": "getSleepGuidance()"}, {"from": "getPrompt()", "to": "getEditionSection()"}]}, {"source": "services/MagicDocs/prompts.ts", "target": "services/SessionMemory/prompts.ts", "weight": 1, "examples": [{"from": "substituteVariables()", "to": "buildSessionMemoryUpdatePrompt()"}]}, {"source": "services/teamMemorySync/index.ts", "target": "services/policyLimits/index.ts", "weight": 1, "examples": [{"from": "getAuthHeaders()", "to": "fetchPolicyLimits()"}]}, {"source": "tools/BashTool/UI.tsx", "target": "tools/FileReadTool/UI.tsx", "weight": 1, "examples": [{"from": "renderToolUseMessage()", "to": "getAgentOutputTaskId()"}]}, {"source": "tools/BashTool/UI.tsx", "target": "tools/FileWriteTool/UI.tsx", "weight": 1, "examples": [{"from": "renderToolResultMessage()", "to": "countLines()"}]}, {"source": "tools/BashTool/UI.tsx", "target": "tools/MCPTool/UI.tsx", "weight": 1, "examples": [{"from": "renderToolResultMessage()", "to": "trySlackSendCompact()"}]}, {"source": "tools/BashTool/UI.tsx", "target": "tools/TaskStopTool/UI.tsx", "weight": 1, "examples": [{"from": "renderToolResultMessage()", "to": "truncateCommand()"}]}, {"source": "tools/BashTool/UI.tsx", "target": "tools/WebSearchTool/UI.tsx", "weight": 1, "examples": [{"from": "renderToolResultMessage()", "to": "getSearchSummary()"}]}, {"source": "tools/BashTool/pathValidation.ts", "target": "tools/PowerShellTool/pathValidation.ts", "weight": 1, "examples": [{"from": "checkPathConstraints()", "to": "checkPathConstraintsForStatement()"}]}, {"source": "tools/FileEditTool/prompt.ts", "target": "tools/FileWriteTool/prompt.ts", "weight": 1, "examples": [{"from": "getPreReadInstruction()", "to": "getWriteToolDescription()"}]}, {"source": "tools/PowerShellTool/pathValidation.ts", "target": "utils/permissions/pathValidation.ts", "weight": 1, "examples": [{"from": "checkDenyRuleForGuessedPath()", "to": "validatePath()"}]}, {"source": "tools/TaskListTool/prompt.ts", "target": "tools/AgentTool/prompt.ts", "weight": 1, "examples": [{"from": "getPrompt()", "to": "shouldInjectAgentListInMessages()"}]}, {"source": "tools/TaskListTool/prompt.ts", "target": "tools/ToolSearchTool/prompt.ts", "weight": 1, "examples": [{"from": "getPrompt()", "to": "getToolLocationHint()"}]}, {"source": "utils/config.ts", "target": "components/Settings/Config.tsx", "weight": 1, "examples": [{"from": "wouldLoseAuthState()", "to": "saveGlobalConfig()"}]}]};
+const colorPalette = ['#a44d2f','#2f6c7a','#65743a','#8b5c2a','#7a3b58','#3f5d8f','#5b6b72','#b06a3c'];
+const groupColors = new Map();
+function colorFor(group) {
+  if (!groupColors.has(group)) groupColors.set(group, colorPalette[groupColors.size % colorPalette.length]);
+  return groupColors.get(group);
+}
+const rawNodes = payload.nodes.map(n => ({
+  id: n.id,
+  label: n.label,
+  title: n.path,
+  value: Math.max(8, n.total_cross_calls + 2),
+  color: { background: colorFor(n.group), border: colorFor(n.group) },
+  font: { color: '#ffffff', size: 14 },
+  data: n,
+}));
+const rawEdges = payload.edges.map(e => ({
+  id: `${e.source}->${e.target}`,
+  from: e.source,
+  to: e.target,
+  label: String(e.weight),
+  width: 1 + e.weight * 1.2,
+  arrows: 'to',
+  color: { color: '#2f6c7a', opacity: 0.55 },
+  data: e,
+}));
+const nodes = new vis.DataSet([]);
+const edges = new vis.DataSet([]);
+const network = new vis.Network(document.getElementById('graph'), { nodes, edges }, {
+  layout: { improvedLayout: true },
+  physics: { stabilization: true, barnesHut: { gravitationalConstant: -8000, springLength: 150, springConstant: 0.02 } },
+  interaction: { hover: true, navigationButtons: true, keyboard: true },
+  edges: { smooth: { type: 'dynamic' }, font: { align: 'top', color: '#1f1f1f' } },
+  nodes: { shape: 'dot', scaling: { min: 10, max: 42 } }
+});
+function renderSelfCalls() {
+  const root = document.getElementById('self-calls');
+  root.innerHTML = '';
+  for (const row of payload.summary.self_call_top.slice(0, 12)) {
+    const div = document.createElement('div');
+    div.className = 'item';
+    div.innerHTML = `<strong>${row.count}</strong><div class="path">${row.file}</div>`;
+    root.appendChild(div);
+  }
+}
+function updateGraph() {
+  const threshold = Number(document.getElementById('threshold').value);
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  document.getElementById('threshold-value').textContent = threshold;
+  const keptEdges = rawEdges.filter(e => e.data.weight >= threshold);
+  const connected = new Set();
+  keptEdges.forEach(e => { connected.add(e.from); connected.add(e.to); });
+  const keptNodes = rawNodes.filter(n => connected.has(n.id) && (!q || n.data.path.toLowerCase().includes(q) || n.label.toLowerCase().includes(q)));
+  const keptIds = new Set(keptNodes.map(n => n.id));
+  nodes.clear();
+  edges.clear();
+  nodes.add(keptNodes);
+  edges.add(keptEdges.filter(e => keptIds.has(e.from) && keptIds.has(e.to)));
+  network.fit({ animation: false });
+}
+function showNodeDetails(n) {
+  const d = n.data;
+  document.getElementById('details').innerHTML = `
+    <div class="item">
+      <div class="badge">目录: ${d.group}</div>
+      <div class="badge">传入: ${d.incoming_calls}</div>
+      <div class="badge">传出: ${d.outgoing_calls}</div>
+      <div class="badge">文件内调用: ${d.self_calls}</div>
+      <div class="examples">
+        <div class="path">${d.path}</div>
+      </div>
+    </div>`;
+}
+function showEdgeDetails(e) {
+  const d = e.data;
+  const examples = (d.examples || []).map(x => `<li><code>${x.from}</code> -> <code>${x.to}</code></li>`).join('');
+  document.getElementById('details').innerHTML = `
+    <div class="item">
+      <div class="badge">跨文件调用次数: ${d.weight}</div>
+      <div class="examples">
+        <div><strong>From</strong></div>
+        <div class="path">${d.source}</div>
+        <div style="margin-top:8px;"><strong>To</strong></div>
+        <div class="path">${d.target}</div>
+        <div style="margin-top:10px;"><strong>函数调用样例</strong></div>
+        <ol>${examples || '<li>没有保留下来的样例</li>'}</ol>
+      </div>
+    </div>`;
+}
+network.on('click', params => {
+  if (params.nodes.length) {
+    const node = nodes.get(params.nodes[0]);
+    showNodeDetails(node);
+    return;
+  }
+  if (params.edges.length) {
+    const edge = edges.get(params.edges[0]);
+    showEdgeDetails(edge);
+  }
+});
+document.getElementById('threshold').addEventListener('input', updateGraph);
+document.getElementById('search').addEventListener('input', updateGraph);
+document.getElementById('fit-btn').addEventListener('click', () => network.fit());
+renderSelfCalls();
+updateGraph();
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{"nodes": [{"id": "tools_sleeptool_prompt_ts", "label": "prompt.ts", "file_type": "code", "source_file": "tools/SleepTool/prompt.ts", "source_location": "L1"}], "edges": [{"source": "tools_sleeptool_prompt_ts", "target": "xml_js", "relation": "imports_from", "confidence": "EXTRACTED", "source_file": "tools/SleepTool/prompt.ts", "source_location": "L1", "weight": 1.0}]}

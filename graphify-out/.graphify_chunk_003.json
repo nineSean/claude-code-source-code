@@ -1,0 +1,340 @@
+{
+  "nodes": [
+    {
+      "id": "utils/imageValidation.ts",
+      "label": "imageValidation",
+      "type": "file",
+      "source_file": "utils/imageValidation.ts"
+    },
+    {
+      "id": "utils/fileHistory.ts",
+      "label": "fileHistory",
+      "type": "file",
+      "source_file": "utils/fileHistory.ts"
+    },
+    {
+      "id": "utils/gitDiff.ts",
+      "label": "gitDiff",
+      "type": "file",
+      "source_file": "utils/gitDiff.ts"
+    },
+    {
+      "id": "utils/editor.ts",
+      "label": "editor",
+      "type": "file",
+      "source_file": "utils/editor.ts"
+    },
+    {
+      "id": "utils/cronTasks.ts",
+      "label": "cronTasks",
+      "type": "file",
+      "source_file": "utils/cronTasks.ts"
+    },
+    {
+      "id": "utils/caCertsConfig.ts",
+      "label": "caCertsConfig",
+      "type": "file",
+      "source_file": "utils/caCertsConfig.ts"
+    },
+    {
+      "id": "utils/handlePromptSubmit.ts",
+      "label": "handlePromptSubmit",
+      "type": "file",
+      "source_file": "utils/handlePromptSubmit.ts"
+    },
+    {
+      "id": "utils/apiPreconnect.ts",
+      "label": "apiPreconnect",
+      "type": "file",
+      "source_file": "utils/apiPreconnect.ts"
+    },
+    {
+      "id": "utils/semanticBoolean.ts",
+      "label": "semanticBoolean",
+      "type": "file",
+      "source_file": "utils/semanticBoolean.ts"
+    },
+    {
+      "id": "utils/modifiers.ts",
+      "label": "modifiers",
+      "type": "file",
+      "source_file": "utils/modifiers.ts"
+    },
+    {
+      "id": "utils/sessionUrl.ts",
+      "label": "sessionUrl",
+      "type": "file",
+      "source_file": "utils/sessionUrl.ts"
+    },
+    {
+      "id": "utils/combinedAbortSignal.ts",
+      "label": "combinedAbortSignal",
+      "type": "file",
+      "source_file": "utils/combinedAbortSignal.ts"
+    },
+    {
+      "id": "utils/binaryCheck.ts",
+      "label": "binaryCheck",
+      "type": "file",
+      "source_file": "utils/binaryCheck.ts"
+    },
+    {
+      "id": "utils/errors.ts",
+      "label": "errors",
+      "type": "file",
+      "source_file": "utils/errors.ts"
+    },
+    {
+      "id": "utils/mtls.ts",
+      "label": "mtls",
+      "type": "file",
+      "source_file": "utils/mtls.ts"
+    },
+    {
+      "id": "utils/asciicast.ts",
+      "label": "asciicast",
+      "type": "file",
+      "source_file": "utils/asciicast.ts"
+    },
+    {
+      "id": "utils/peerAddress.ts",
+      "label": "peerAddress",
+      "type": "file",
+      "source_file": "utils/peerAddress.ts"
+    },
+    {
+      "id": "utils/undercover.ts",
+      "label": "undercover",
+      "type": "file",
+      "source_file": "utils/undercover.ts"
+    },
+    {
+      "id": "utils/process.ts",
+      "label": "process",
+      "type": "file",
+      "source_file": "utils/process.ts"
+    },
+    {
+      "id": "utils/fastMode.ts",
+      "label": "fastMode",
+      "type": "file",
+      "source_file": "utils/fastMode.ts"
+    },
+    {
+      "id": "utils/classifierApprovalsHook.ts",
+      "label": "classifierApprovalsHook",
+      "type": "file",
+      "source_file": "utils/classifierApprovalsHook.ts"
+    },
+    {
+      "id": "utils/sleep.ts",
+      "label": "sleep",
+      "type": "file",
+      "source_file": "utils/sleep.ts"
+    },
+    {
+      "id": "external-editor-launch",
+      "label": "external editor launch",
+      "type": "concept",
+      "source_file": "utils/editor.ts"
+    },
+    {
+      "id": "file-history-snapshotting",
+      "label": "file history snapshotting",
+      "type": "concept",
+      "source_file": "utils/fileHistory.ts"
+    },
+    {
+      "id": "git-diff-introspection",
+      "label": "git diff introspection",
+      "type": "concept",
+      "source_file": "utils/gitDiff.ts"
+    },
+    {
+      "id": "tls-config-bootstrap",
+      "label": "TLS config bootstrap",
+      "type": "concept",
+      "source_file": "utils/caCertsConfig.ts"
+    },
+    {
+      "id": "mtls-and-ca-certs",
+      "label": "mTLS and CA certs",
+      "type": "concept",
+      "source_file": "utils/mtls.ts"
+    },
+    {
+      "id": "prompt-submission-flow",
+      "label": "prompt submission flow",
+      "type": "concept",
+      "source_file": "utils/handlePromptSubmit.ts"
+    }
+  ],
+  "edges": [
+    {
+      "source": "utils/editor.ts",
+      "target": "external-editor-launch",
+      "kind": "rationale_for",
+      "evidence": "launches files in the user's external editor, supporting GUI and terminal editors",
+      "confidence_score": 0.98,
+      "relation_type": "EXTRACTED",
+      "source_file": "utils/editor.ts"
+    },
+    {
+      "source": "utils/fileHistory.ts",
+      "target": "file-history-snapshotting",
+      "kind": "rationale_for",
+      "evidence": "tracks edits and snapshots by backing up files before changes",
+      "confidence_score": 0.98,
+      "relation_type": "EXTRACTED",
+      "source_file": "utils/fileHistory.ts"
+    },
+    {
+      "source": "utils/gitDiff.ts",
+      "target": "git-diff-introspection",
+      "kind": "rationale_for",
+      "evidence": "fetches git diff stats and hunks for the working tree",
+      "confidence_score": 0.98,
+      "relation_type": "EXTRACTED",
+      "source_file": "utils/gitDiff.ts"
+    },
+    {
+      "source": "utils/caCertsConfig.ts",
+      "target": "tls-config-bootstrap",
+      "kind": "rationale_for",
+      "evidence": "populates NODE_EXTRA_CA_CERTS early from user config before TLS connections",
+      "confidence_score": 0.98,
+      "relation_type": "EXTRACTED",
+      "source_file": "utils/caCertsConfig.ts"
+    },
+    {
+      "source": "utils/mtls.ts",
+      "target": "mtls-and-ca-certs",
+      "kind": "rationale_for",
+      "evidence": "builds HTTPS/undici/TLS options from mTLS config and CA certs",
+      "confidence_score": 0.98,
+      "relation_type": "EXTRACTED",
+      "source_file": "utils/mtls.ts"
+    },
+    {
+      "source": "utils/handlePromptSubmit.ts",
+      "target": "prompt-submission-flow",
+      "kind": "rationale_for",
+      "evidence": "coordinates prompt submission, slash commands, image handling, and queue execution",
+      "confidence_score": 0.97,
+      "relation_type": "EXTRACTED",
+      "source_file": "utils/handlePromptSubmit.ts"
+    },
+    {
+      "source": "utils/fileHistory.ts",
+      "target": "utils/gitDiff.ts",
+      "kind": "shares_data_with",
+      "evidence": "both operate on file change state and support diff/snapshot related UX",
+      "confidence_score": 0.78,
+      "relation_type": "INFERRED",
+      "source_file": "utils/fileHistory.ts"
+    },
+    {
+      "source": "utils/apiPreconnect.ts",
+      "target": "utils/caCertsConfig.ts",
+      "kind": "conceptually_related_to",
+      "evidence": "both are startup-time network/TLS setup utilities guarded by config and environment checks",
+      "confidence_score": 0.84,
+      "relation_type": "INFERRED",
+      "source_file": "utils/apiPreconnect.ts"
+    },
+    {
+      "source": "utils/apiPreconnect.ts",
+      "target": "utils/mtls.ts",
+      "kind": "conceptually_related_to",
+      "evidence": "both are about early API transport preparation and certificate/dispatcher constraints",
+      "confidence_score": 0.8,
+      "relation_type": "INFERRED",
+      "source_file": "utils/apiPreconnect.ts"
+    },
+    {
+      "source": "utils/sleep.ts",
+      "target": "utils/combinedAbortSignal.ts",
+      "kind": "semantically_similar_to",
+      "evidence": "both manage abort-aware timer lifecycle and cleanup",
+      "confidence_score": 0.87,
+      "relation_type": "INFERRED",
+      "source_file": "utils/sleep.ts"
+    },
+    {
+      "source": "utils/process.ts",
+      "target": "utils/sleep.ts",
+      "kind": "conceptually_related_to",
+      "evidence": "both provide process/runtime helpers focused on control-flow and termination behavior",
+      "confidence_score": 0.68,
+      "relation_type": "AMBIGUOUS",
+      "source_file": "utils/process.ts"
+    },
+    {
+      "source": "utils/peerAddress.ts",
+      "target": "utils/editor.ts",
+      "kind": "conceptually_related_to",
+      "evidence": "both are small parsing/routing utilities that prevent heavier modules from loading too early",
+      "confidence_score": 0.62,
+      "relation_type": "AMBIGUOUS",
+      "source_file": "utils/peerAddress.ts"
+    },
+    {
+      "source": "utils/undercover.ts",
+      "target": "utils/fastMode.ts",
+      "kind": "conceptually_related_to",
+      "evidence": "both gate behavior on runtime environment and product/tenant context",
+      "confidence_score": 0.58,
+      "relation_type": "AMBIGUOUS",
+      "source_file": "utils/undercover.ts"
+    },
+    {
+      "source": "utils/classifierApprovalsHook.ts",
+      "target": "utils/handlePromptSubmit.ts",
+      "kind": "conceptually_related_to",
+      "evidence": "both sit in the input/tool execution path and coordinate UI state with approval state",
+      "confidence_score": 0.64,
+      "relation_type": "AMBIGUOUS",
+      "source_file": "utils/classifierApprovalsHook.ts"
+    }
+  ],
+  "hyperedges": [
+    {
+      "members": [
+        "utils/caCertsConfig.ts",
+        "utils/mtls.ts",
+        "utils/apiPreconnect.ts"
+      ],
+      "kind": "conceptual_cluster",
+      "label": "startup transport and TLS bootstrap",
+      "confidence_score": 0.93,
+      "relation_type": "EXTRACTED",
+      "source_file": "utils/caCertsConfig.ts"
+    },
+    {
+      "members": [
+        "utils/fileHistory.ts",
+        "utils/gitDiff.ts",
+        "utils/editor.ts"
+      ],
+      "kind": "conceptual_cluster",
+      "label": "file change inspection and editing workflow",
+      "confidence_score": 0.88,
+      "relation_type": "INFERRED",
+      "source_file": "utils/fileHistory.ts"
+    },
+    {
+      "members": [
+        "utils/handlePromptSubmit.ts",
+        "utils/imageValidation.ts",
+        "utils/classifierApprovalsHook.ts"
+      ],
+      "kind": "conceptual_cluster",
+      "label": "user input to tool execution path",
+      "confidence_score": 0.84,
+      "relation_type": "INFERRED",
+      "source_file": "utils/handlePromptSubmit.ts"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

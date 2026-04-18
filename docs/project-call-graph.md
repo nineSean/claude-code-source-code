@@ -1,0 +1,1966 @@
+# 项目调用关系梳理
+
+本文基于源码直接梳理项目的主要调用关系，不依赖 `graphify-out/` 产物。目标是帮助快速理解这个项目从启动、进入 REPL、处理输入、发起模型请求、执行工具、再回到下一轮对话的完整路径。
+
+## 1. 总体结构
+
+这个项目可以理解成一个以 [`main.tsx`](../main.tsx) 为总入口的大型单体应用。它负责：
+
+- 初始化配置、权限、会话、远程设置、策略限制、插件和技能
+- 装配 `commands`、`tools`、`agents`、`mcp`
+- 根据启动模式进入交互式 REPL 或非交互/SDK 执行路径
+
+核心枢纽文件：
+
+- [`main.tsx`](../main.tsx)：总入口，负责启动和装配
+- [`entrypoints/init.ts`](../entrypoints/init.ts)：初始化环境、配置、网络、遥测
+- [`commands.ts`](../commands.ts)：命令注册中心
+- [`tools.ts`](../tools.ts)：工具注册中心
+- [`screens/REPL.tsx`](../screens/REPL.tsx)：交互主控
+- [`utils/handlePromptSubmit.ts`](../utils/handlePromptSubmit.ts)：输入提交调度器
+- [`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts)：输入解析与消息构造
+- [`query.ts`](../query.ts)：模型主循环
+- [`services/api/claude.ts`](../services/api/claude.ts)：模型 API 适配层
+- [`services/tools/toolOrchestration.ts`](../services/tools/toolOrchestration.ts)：工具批量调度
+- [`services/tools/toolExecution.ts`](../services/tools/toolExecution.ts)：单工具执行
+- [`Tool.ts`](../Tool.ts)：工具协议与运行时上下文
+- [`QueryEngine.ts`](../QueryEngine.ts)：SDK/非交互对话引擎
+
+## 2. 总体调用图
+
+```mermaid
+flowchart TD
+    A["main.tsx"] --> B["entrypoints/init.ts:init()"]
+    A --> C["setup.ts:setup()"]
+    A --> D["commands.ts:getCommands()"]
+    A --> E["tools.ts:getTools()"]
+    A --> F["agents / mcp / plugins / skills 装配"]
+
+    A --> G{"运行模式"}
+    G -->|交互模式| H["replLauncher.tsx:launchRepl()"]
+    H --> I["screens/REPL.tsx"]
+    I --> J["handlePromptSubmit()"]
+    J --> K["processUserInput()"]
+    K --> L["query()"]
+
+    G -->|非交互/SDK| M["QueryEngine.submitMessage()"]
+    M --> K
+
+    L --> N["services/api/claude.ts"]
+    N --> O{"assistant 是否返回 tool_use"}
+    O -->|否| P["产出 assistant / system / progress 事件"]
+    O -->|是| Q["runTools()"]
+    Q --> R["runToolUse()"]
+    R --> S["tools/* 或 MCP tool"]
+    S --> T["tool_result message"]
+    T --> L
+```
+
+## 3. 启动链
+
+启动链是“进程启动后，怎样把运行时环境装好”的路径。
+
+主调用关系：
+
+```text
+main.tsx
+-> init()
+-> setup()
+-> getTools()
+-> getCommands()
+-> getAgentDefinitionsWithOverrides()
+-> 进入 REPL 或 QueryEngine
+```
+
+### 3.1 `main.tsx`
+
+[`main.tsx`](../main.tsx) 是总启动入口，负责：
+
+- 提前触发若干启动优化副作用
+  - `startMdmRawRead()`
+  - `startKeychainPrefetch()`
+- 解析 CLI 参数
+- 判断交互模式与非交互模式
+- 构建 `toolPermissionContext`
+- 调 `init()`
+- 调 `setup()`
+- 加载 commands、agents、tools、MCP、plugins、skills
+- 最终进入 `launchRepl(...)` 或 headless/query 路径
+
+### 3.2 `init()`
+
+[`entrypoints/init.ts`](../entrypoints/init.ts) 的 `init()` 负责系统级初始化：
+
+- 启用配置系统 `enableConfigs()`
+- 先应用安全环境变量 `applySafeConfigEnvironmentVariables()`
+- 应用证书设置 `applyExtraCACertsFromConfig()`
+- 配置优雅退出 `setupGracefulShutdown()`
+- 初始化第一方事件日志与 GrowthBook
+- 初始化 OAuth 账户信息缓存
+- 初始化 JetBrains 检测、仓库检测
+- 预先建立 remote managed settings / policy limits 的 loading promise
+- 配置 mTLS 与全局 HTTP agent
+- 在远端模式下初始化 upstream proxy
+- 准备 Windows shell
+- 注册 LSP cleanup、team cleanup
+- 初始化 scratchpad 目录
+
+这里的职责边界很明确：`init()` 不做业务流程推进，只做“环境和基础设施准备”。
+
+### 3.3 `setup()`
+
+`setup()` 在 `main.tsx` 里动态导入自 [`setup.ts`](../setup.ts)，其职责偏向会话级准备：
+
+- 根据当前 cwd / worktree 调整工作目录
+- 初始化与会话相关的状态
+- 某些模式下初始化消息通道、tmux、remote session 等
+
+`main.tsx` 中的一个关键优化是：
+
+- 先启动 `setupPromise`
+- 并行触发 `getCommands(preSetupCwd)`
+- 并行触发 `getAgentDefinitionsWithOverrides(preSetupCwd)`
+- 最后 `await setupPromise` 后再统一 `Promise.all(...)`
+
+这说明启动期已经做了明显的性能导向拆分。
+
+### 3.4 启动阶段的装配结果
+
+启动链的最终产物主要有四类：
+
+- `commands`
+- `tools`
+- `agentDefinitions`
+- `mcpClients / mcp commands / mcp tools / mcp resources`
+
+这些对象后面会贯穿到 REPL、`processUserInput()`、`query()`、Tool runtime 全流程。
+
+## 4. REPL 输入链
+
+这一条回答“用户在终端里敲一段文本之后，系统怎么把它变成一次模型回合”。
+
+### 4.1 时序图
+
+```mermaid
+sequenceDiagram
+    participant U as 用户
+    participant R as REPL
+    participant H as handlePromptSubmit
+    participant P as processUserInput
+    participant Q as query
+    participant A as Claude API
+    participant T as Tool Runtime
+
+    U->>R: 输入 prompt 或 slash command
+    R->>H: handlePromptSubmit(...)
+    H->>P: processUserInput(...)
+    P-->>H: messages / shouldQuery / allowedTools / model / effort
+    H->>R: onQuery(...)
+    R->>Q: query(...)
+    Q->>A: 发起流式请求
+    A-->>Q: assistant delta / tool_use / stop
+    Q->>T: runTools(...)
+    T-->>Q: tool_result
+    Q-->>R: stream events / messages
+    R-->>U: 渲染输出
+```
+
+### 4.2 `launchRepl()`
+
+[`replLauncher.tsx`](../replLauncher.tsx) 的 `launchRepl(...)` 很薄，只做两件事：
+
+- 动态导入 `App`
+- 动态导入 `REPL`
+
+然后通过 `renderAndRun(...)` 挂到 Ink 根节点上。
+
+也就是说，REPL 真正复杂的行为基本都在 [`screens/REPL.tsx`](../screens/REPL.tsx)。
+
+### 4.3 `REPL.tsx`
+
+[`screens/REPL.tsx`](../screens/REPL.tsx) 是交互模式总控，主要负责：
+
+- 维护消息列表、输入状态、焦点、通知、队列、权限、MCP、background tasks
+- 组装 `toolUseContext`
+- 在提交输入时调 `handlePromptSubmit(...)`
+- 在真正发起模型回合时调 `query(...)`
+- 监听 query 流式事件并更新 UI
+
+可以把它理解成“会话运行时壳层”。
+
+### 4.4 `handlePromptSubmit()`
+
+[`utils/handlePromptSubmit.ts`](../utils/handlePromptSubmit.ts:120) 的职责是提交调度，而不是语义解析。
+
+它做的关键事情：
+
+- 给本次提交加 guard，避免并发重入
+- 处理 `queuedCommands`
+- 遍历每个待执行输入，统一调用 `processUserInput(...)`
+- 合并本轮新消息 `newMessages`
+- 收集：
+  - `shouldQuery`
+  - `allowedTools`
+  - `model`
+  - `effort`
+  - `nextInput`
+- 如需查询，则调用 `onQuery(...)`
+
+这里的边界很重要：
+
+- `handlePromptSubmit()` 决定“本轮要不要发起 query”
+- `processUserInput()` 决定“怎么把用户输入翻成消息”
+
+### 4.5 `processUserInput()`
+
+[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts:85) 是输入语义处理中心。
+
+它的输出结构是：
+
+- `messages`
+- `shouldQuery`
+- `allowedTools`
+- `model`
+- `effort`
+- `resultText`
+- `nextInput`
+- `submitNextInput`
+
+真正的分流发生在 `processUserInputBase(...)`：
+[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts:281)
+
+这个阶段会处理：
+
+- prompt 文本
+- slash command
+- pasted contents
+- 图片缩放与存储
+- IDE selection
+- attachments
+- hooks
+- bridge 模式中的输入特殊规则
+
+### 4.6 slash command 分支
+
+关键判断点：
+[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts:430)
+
+逻辑是：
+
+```text
+inputString
+-> parseSlashCommand(...)
+-> findCommand(commandName, context.options.commands)
+-> 如果命中命令，走命令处理分支
+-> 否则走普通文本处理分支
+```
+
+这里说明一件重要的事：slash command 本质上是从“当前已装配好的 commands 列表”里匹配出来的，而不是只扫描 `commands/` 目录。
+
+### 4.7 普通文本分支
+
+普通文本最终进入：
+[`utils/processUserInput/processTextPrompt.ts`](../utils/processUserInput/processTextPrompt.ts:19)
+
+它负责把文本输入和附件打包成标准消息对象，供后面的 `query(...)` 使用。
+
+### 4.8 `onQuery(...)`
+
+[`screens/REPL.tsx`](../screens/REPL.tsx:2855) 里的 `onQuery(...)` 是 REPL 到 query 主循环的桥接层。
+
+它会在调用 `query(...)` 之前准备：
+
+- 最新 tools
+- 最新 mcp clients
+- `getSystemPrompt(...)`
+- `getUserContext()`
+- `getSystemContext()`
+- `buildEffectiveSystemPrompt(...)`
+
+然后进入：
+
+- [`screens/REPL.tsx`](../screens/REPL.tsx:2793)
+- `for await (const event of query(...))`
+
+也就是：REPL 本身不执行模型循环，它只是消费 `query()` 产生的流式事件。
+
+## 5. `query()` 主循环
+
+这一条是整个项目最核心的执行链。
+
+### 5.1 总体结构图
+
+```mermaid
+flowchart TD
+    A["query()"] --> B["queryLoop()"]
+    B --> C["buildQueryConfig()"]
+    C --> D["normalizeMessagesForAPI() / system prompt / user context"]
+    D --> E["services/api/claude.ts:queryModelWithStreaming()"]
+    E --> F{"流中是否出现 tool_use"}
+    F -->|否| G["输出 assistant / progress / stop"]
+    F -->|是| H["runTools()"]
+    H --> I["runToolUse()"]
+    I --> J["具体 Tool / MCP Tool"]
+    J --> K["tool_result message"]
+    K --> B
+```
+
+### 5.2 `query()`
+
+[`query.ts`](../query.ts:219) 的 `query()` 是一个外层异步生成器。
+
+它的职责较薄：
+
+- 建立 `consumedCommandUuids`
+- 调用 `queryLoop(...)`
+- 正常结束后发送命令生命周期完成通知
+
+### 5.3 `queryLoop()`
+
+[`query.ts`](../query.ts:241) 的 `queryLoop()` 才是真正的状态机。
+
+它维护的重要状态包括：
+
+- `messages`
+- `toolUseContext`
+- `autoCompactTracking`
+- `maxOutputTokensRecoveryCount`
+- `hasAttemptedReactiveCompact`
+- `pendingToolUseSummary`
+- `stopHookActive`
+- `turnCount`
+- `transition`
+
+每一轮大概按这个顺序推进：
+
+1. 基于当前上下文构建 query 配置 `buildQueryConfig()`
+2. 准备要发给 API 的消息、工具、system prompt
+3. 调用流式 API
+4. 解析模型流式输出
+5. 如果没有工具调用，继续输出 assistant 消息并根据 stop reason 结束或继续
+6. 如果出现 `tool_use`，则执行工具
+7. 把 `tool_result` 加回 `messages`
+8. 再进入下一轮 query
+
+### 5.4 `buildQueryConfig()`
+
+`query.ts` 中调用了 `buildQueryConfig()`，它的角色是把当前运行时状态折叠成一次“可执行 query 配置”，例如：
+
+- 当前模型
+- token budget
+- compact 策略
+- 继续条件
+- hook / stop hook 配置
+
+所以 `queryLoop()` 是运行时状态机，`buildQueryConfig()` 是状态机读配置的一层抽象。
+
+### 5.5 API 层：`services/api/claude.ts`
+
+[`services/api/claude.ts`](../services/api/claude.ts) 是模型协议适配层，不直接负责业务推进。
+
+关键职责：
+
+- `toolToAPISchema(...)`
+  - 把内部 `Tool` 类型转成 API 可识别 schema
+- `normalizeMessagesForAPI(...)`
+  - 把内部消息对象转成 API 请求结构
+- 根据 model、betas、effort、thinking、cache 等构造参数
+- 通过 `withRetry(...)` 包装请求和重试/fallback
+- 将流式响应标准化回内部事件
+
+关键入口：
+
+- `queryModelWithStreaming(...)`
+  [`services/api/claude.ts`](../services/api/claude.ts:752)
+
+重试/fallback 关键点：
+
+- `withRetry(...)`
+  [`services/api/claude.ts`](../services/api/claude.ts:843)
+
+这里的职责边界可以概括为：
+
+- `query.ts`：决定“何时调模型、何时执行工具、消息如何推进”
+- `claude.ts`：决定“请求怎么发、参数长什么样、流怎么读、失败怎么重试”
+
+## 6. 工具执行链
+
+工具执行是 query 主循环里的一个子状态机。
+
+### 6.1 `runTools()`
+
+当 assistant 消息里出现 `tool_use` block 时，`query.ts` 会调用：
+
+- [`services/tools/toolOrchestration.ts`](../services/tools/toolOrchestration.ts:19)
+
+调用关系：
+
+```text
+query()
+-> runTools(toolUseBlocks, assistantMessages, canUseTool, toolUseContext)
+-> partitionToolCalls(...)
+-> runToolsConcurrently(...) 或 runToolsSerially(...)
+-> runToolUse(...)
+```
+
+### 6.2 `partitionToolCalls(...)`
+
+`toolOrchestration.ts` 先会对工具调用分批：
+
+- 连续只读、可并发的工具放一组
+- 非只读或不安全并发的工具单独串行跑
+
+判定依据是：
+
+- 先通过 `findToolByName(...)` 找到对应 Tool
+- 再校验 input schema
+- 再调用该 Tool 的 `isConcurrencySafe(...)`
+
+这一步很关键，因为它决定工具层是否能并发提速。
+
+### 6.3 并发和串行两种执行方式
+
+`runTools(...)` 内部分成两条路径：
+
+- `runToolsConcurrently(...)`
+- `runToolsSerially(...)`
+
+并发路径：
+
+- 适合 read-only 或显式允许并发的工具
+- 通过 `all(...)` 控制并发度
+- 并发度默认取环境变量 `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY`，默认 10
+
+串行路径：
+
+- 对上下文修改敏感
+- 每个工具执行后立即更新 `ToolUseContext`
+- 确保后一个工具看到前一个工具的副作用
+
+### 6.4 `runToolUse()`
+
+单个工具执行落在：
+
+- [`services/tools/toolExecution.ts`](../services/tools/toolExecution.ts)
+
+它的职责非常重，基本就是工具系统的执行内核：
+
+- 根据 name 定位具体 Tool：`findToolByName(...)`
+- 做权限检查：`canUseTool(...)`
+- 执行 pre-tool hooks / post-tool hooks
+- 处理 tool progress
+- 真正调用具体工具
+- 统一格式化错误
+- 记录 telemetry、duration、OTel span
+- 产出标准 `tool_result` message
+
+也就是说：
+
+- `toolOrchestration.ts` 负责调度
+- `toolExecution.ts` 负责执行
+
+### 6.5 `Tool.ts` 和 `ToolUseContext`
+
+[`Tool.ts`](../Tool.ts) 定义了工具系统的通用契约。
+
+最关键的是 `ToolUseContext`，里面装着工具执行所需的完整运行时：
+
+- `commands`
+- `tools`
+- `mcpClients`
+- `mcpResources`
+- `agentDefinitions`
+- `abortController`
+- `readFileState`
+- `getAppState()` / `setAppState()`
+- `setToolJSX`
+- `appendSystemMessage`
+- `addNotification`
+- `messages`
+- `fileReadingLimits`
+- `globLimits`
+- attribution、file history、compact、SDK status 等回调
+
+这也是为什么工具不只是“纯函数”，而是 deeply integrated 到整个应用状态里。
+
+### 6.6 具体工具实现
+
+工具实现分布在 `tools/*` 目录，例如：
+
+- `BashTool`
+- `FileReadTool`
+- `FileEditTool`
+- `FileWriteTool`
+- `SkillTool`
+- `AgentTool`
+- `WebFetchTool`
+- `TodoWriteTool`
+- `ListMcpResourcesTool`
+- `ReadMcpResourceTool`
+
+这些工具统一由 [`tools.ts`](../tools.ts) 注册，再由 `query -> runTools -> runToolUse` 调用。
+
+## 7. `commands / skills / plugins / MCP` 装配链
+
+这一条关注的是“能力注册表如何生成”，而不是一次具体会话如何推进。
+
+### 7.1 commands 装配总览
+
+核心流程：
+
+```text
+commands.ts
+-> COMMANDS()
+-> getSkills(cwd)
+-> getPluginCommands()
+-> getWorkflowCommands(cwd)
+-> loadAllCommands(cwd)
+-> getCommands(cwd)
+```
+
+### 7.2 `COMMANDS()`
+
+[`commands.ts`](../commands.ts) 顶部静态导入了大量 `commands/*`，比如：
+
+- `help`
+- `config`
+- `context`
+- `mcp`
+- `permissions`
+- `plan`
+- `tasks`
+- `skills`
+- `plugin`
+- `review`
+- `session`
+
+这些命令组成内建命令表 `COMMANDS()`。
+
+同时这里还夹着大量 feature-gated 命令，比如：
+
+- `assistant`
+- `bridge`
+- `voice`
+- `fork`
+- `buddy`
+- `workflows`
+
+所以 `COMMANDS()` 不是简单的固定列表，而是“固定导入 + feature gate 裁剪”的结果。
+
+### 7.3 `getSkills(cwd)`
+
+`getSkills(cwd)` 会从多个来源装配 skill 型命令：
+
+- `getSkillDirCommands(cwd)`
+- `getPluginSkills()`
+- `getBundledSkills()`
+- `getBuiltinPluginSkillCommands()`
+
+这说明在这个项目里，skill 本质上也是 `Command`，只是来源不同、用途不同。
+
+### 7.4 `loadAllCommands(cwd)`
+
+关键位置：
+[`commands.ts`](../commands.ts:449)
+
+它会把这些来源统一合并：
+
+- bundled skills
+- builtin plugin skills
+- skill dir commands
+- workflow commands
+- plugin commands
+- plugin skills
+- builtin commands
+
+这是完整命令装配的总汇点。
+
+### 7.5 `getCommands(cwd)`
+
+关键位置：
+[`commands.ts`](../commands.ts:476)
+
+`getCommands(cwd)` 在 `loadAllCommands(cwd)` 基础上继续做：
+
+- `meetsAvailabilityRequirement(...)`
+  - 按账号/提供商过滤命令可见性
+- `isCommandEnabled(...)`
+  - 按命令自身开关过滤
+- 注入 `dynamicSkills`
+- 去重
+- 把 dynamic skills 插到 builtin commands 之前
+
+所以，运行时看到的 `context.options.commands` 是一个多来源、按策略过滤、带动态注入的命令列表。
+
+### 7.6 面向 `SkillTool` 的 skill 子集
+
+两个关键函数：
+
+- `getSkillToolCommands(...)`
+  [`commands.ts`](../commands.ts:563)
+- `getSlashCommandToolSkills(...)`
+  [`commands.ts`](../commands.ts:586)
+
+它们都是在总命令表上做子集过滤，只是用途不同：
+
+- 给 `SkillTool` 暴露可模型调用的 prompt 型能力
+- 给 slash command 体系暴露 skill 型命令
+
+所以 skill 不是一套平行协议，而是建立在命令系统之上的二次筛选。
+
+## 8. tools 装配链
+
+工具系统和命令系统相互配合，但装配过程是独立的。
+
+### 8.1 `getAllBaseTools()`
+
+[`tools.ts`](../tools.ts) 的 `getAllBaseTools()` 是工具注册总表。
+
+这里会收集：
+
+- `AgentTool`
+- `BashTool`
+- `FileReadTool`
+- `FileEditTool`
+- `FileWriteTool`
+- `NotebookEditTool`
+- `WebFetchTool`
+- `WebSearchTool`
+- `SkillTool`
+- `TodoWriteTool`
+- `AskUserQuestionTool`
+- `Task*` 工具
+- `LSPTool`
+- `ListMcpResourcesTool`
+- `ReadMcpResourceTool`
+- 若干 feature-gated 工具
+
+### 8.2 `getTools(permissionContext)`
+
+`getTools(...)` 基于 `getAllBaseTools()` 做运行时过滤：
+
+- simple mode 限制工具集
+- deny rules 过滤
+- REPL mode 下隐藏 primitive tools
+- `tool.isEnabled()` 过滤
+
+所以 `getTools(...)` 返回的是“当前权限和模式下真正可用的 built-in tools”。
+
+### 8.3 `assembleToolPool(...)`
+
+当需要同时使用 built-in tools 和 MCP tools 时，会走：
+
+- `assembleToolPool(permissionContext, mcpTools)`
+
+它做三件事：
+
+- 先取 built-in tools
+- 再过滤 MCP tools
+- 按名称排序并去重，built-in 优先
+
+这就是完整工具池的装配总入口。
+
+## 9. MCP 注入链
+
+虽然本文没有把 `services/mcp/*` 每个子文件逐个展开，但主调用入口已经足够说明 MCP 的地位。
+
+在 [`main.tsx`](../main.tsx) 中，MCP 相关能力会注入三类对象：
+
+- MCP tools
+- MCP commands
+- MCP resources
+
+其运行时表现是：
+
+- MCP tools 进入 `assembleToolPool(...)`
+- MCP commands 进入 `getCommands(...)` 的结果集
+- MCP resources 通过
+  - `ListMcpResourcesTool`
+  - `ReadMcpResourceTool`
+  暴露给模型和界面
+
+因此 MCP 不是外围插件，而是主调用链中的一等公民。
+
+## 10. 非交互/SDK 路径：`QueryEngine`
+
+除了 REPL 交互路径，项目还有一条 headless/SDK 路径。
+
+主链路：
+
+```text
+QueryEngine.submitMessage()
+-> processUserInput(...)
+-> query(...)
+-> runTools(...)
+-> 维护 mutableMessages / usage / permissionDenials / readFileState
+```
+
+关键文件：
+
+- [`QueryEngine.ts`](../QueryEngine.ts)
+
+`QueryEngine` 的定位是：
+
+- 把 query 会话包装成一个可复用的类
+- 在没有 REPL UI 的情况下，维持消息、文件缓存、usage、权限拒绝记录
+- 让 SDK / headless 模式也走同一套核心执行链
+
+所以它并没有重写 query 逻辑，而是复用了：
+
+- `processUserInput(...)`
+- `query(...)`
+
+这说明项目核心逻辑被设计成“UI 层可替换，执行层复用”。
+
+## 11. 关键边界总结
+
+如果只记住最重要的职责分层，可以记这几个边界：
+
+- `main.tsx`
+  - 启动、装配、模式分流
+- `REPL.tsx`
+  - 交互壳层，管理会话 UI 和状态
+- `handlePromptSubmit.ts`
+  - 提交调度
+- `processUserInput.ts`
+  - 输入语义解析与消息构造
+- `query.ts`
+  - 多轮对话状态机
+- `services/api/claude.ts`
+  - 模型协议适配层
+- `toolOrchestration.ts`
+  - 多工具调度
+- `toolExecution.ts`
+  - 单工具执行
+- `commands.ts`
+  - 命令装配中心
+- `tools.ts`
+  - 工具装配中心
+- `Tool.ts`
+  - 工具系统公共契约
+
+## 12. 最短路径记忆法
+
+如果你只是想先记住一条最核心的调用链，可以记这一句：
+
+```text
+main.tsx
+-> REPL
+-> handlePromptSubmit
+-> processUserInput
+-> query
+-> services/api/claude.ts
+-> toolOrchestration
+-> toolExecution
+-> tools/*
+-> tool_result
+-> query
+```
+
+而能力装配则是另一条独立主线：
+
+```text
+main.tsx
+-> commands.ts:getCommands()
+-> tools.ts:getTools()/assembleToolPool()
+-> agents / plugins / skills / MCP
+-> 注入 REPL 与 query 运行时
+```
+
+## 13. 后续可继续细化的方向
+
+如果还要继续往下挖，建议下一轮从下面三个方向选一个：
+
+- 只梳 `REPL.tsx` 内部的 hooks 和状态流转
+- 只梳 `services/mcp/*` 的连接、配置、资源调用链
+- 只梳 `tools/AgentTool/*` 的子代理执行链
+
+这三块都是当前总图之外，体量最大也最值得继续拆的部分。
+
+## 14. REPL 内部状态装配链
+
+上一节的 REPL 输入链只覆盖了“提交一次输入之后怎么走”。这一节继续往前追，回答：
+
+- `REPL.tsx` 在提交之前，怎么把 commands、tools、mcp、remote、队列这些状态装配起来
+- 哪些 hooks 是“会话基础设施”
+- `getToolUseContext(...)` 是怎么把整个运行时打包给 `processUserInput()` 和 `query()`
+
+### 14.1 装配顺序
+
+在 [`screens/REPL.tsx`](../screens/REPL.tsx) 里，核心装配顺序大致是：
+
+```text
+initialMcpClients + appState.mcp.clients
+-> useMergedClients()
+
+localTools + initialTools + appState.mcp.tools
+-> useMergedTools()
+-> 如有 mainThreadAgentDefinition，再 resolveAgentTools()
+
+localCommands + plugin commands + mcp commands
+-> useMergedCommands()
+-> 如 disableSlashCommands，则清空
+
+以上结果
+-> getToolUseContext()
+-> handlePromptSubmit() / onQuery()
+```
+
+对应关键点：
+
+- `useMergedClients(...)`
+  [`hooks/useMergedClients.ts`](../hooks/useMergedClients.ts)
+- `useMergedTools(...)`
+  [`hooks/useMergedTools.ts`](../hooks/useMergedTools.ts)
+- `useMergedCommands(...)`
+  [`hooks/useMergedCommands.ts`](../hooks/useMergedCommands.ts)
+
+### 14.2 `useMergedTools(...)`
+
+`useMergedTools(...)` 的职责非常清晰：
+
+```text
+initialTools
++ dynamic mcpTools
++ permissionContext
+-> assembleToolPool(...)
+-> mergeAndFilterTools(...)
+```
+
+其中：
+
+- `assembleToolPool(...)` 负责把 built-in tools 和 MCP tools 合并
+- `mergeAndFilterTools(...)` 负责把初始化时传入的额外 tools 再叠加上去，并按当前模式做过滤
+
+这意味着 REPL 使用的是一份“会随 MCP 动态连接实时变化的工具池”，而不是启动时的静态快照。
+
+### 14.3 `useMergedCommands(...)`
+
+命令的合并比工具简单很多：
+
+```text
+initialCommands + mcpCommands
+-> uniqBy(name)
+```
+
+但它仍然是运行时动态的，因为：
+
+- plugin commands 会变
+- MCP commands 会随连接结果进入状态
+- `disableSlashCommands` 可以最终把它整体屏蔽掉
+
+### 14.4 `useMergedClients(...)`
+
+客户端合并也很简单：
+
+```text
+initialClients + appState.mcp.clients
+-> uniqBy(name)
+```
+
+它的意义主要是：
+
+- 启动期就有一批初始客户端
+- 运行时 `useManageMCPConnections()` 会继续往 `appState.mcp.clients` 填充连接状态
+- REPL 再统一拿到一份最新客户端视图
+
+### 14.5 `getToolUseContext(...)`
+
+[`screens/REPL.tsx`](../screens/REPL.tsx:2392) 的 `getToolUseContext(...)` 是 REPL 内部最关键的桥梁函数之一。
+
+它负责把“当前完整运行时”打包成一个 `ProcessUserInputContext` / `ToolUseContext`，供：
+
+- `processUserInput(...)`
+- `query(...)`
+- 工具执行链
+
+它做了几个重要设计：
+
+1. 不直接闭包捕获旧状态，而是 `store.getState()` 动态读取
+2. `computeTools()` 每次现算
+3. `mcpClients`、`mcpResources`、`agentDefinitions` 都从最新 store 拼装
+4. `refreshTools()` 再暴露回去，支持 mid-query 工具列表更新
+
+所以 `getToolUseContext(...)` 的本质是：
+
+```text
+React UI state
++ store state
++ 动态 MCP 状态
++ 权限状态
++ 当前消息
+-> ToolUseContext
+```
+
+### 14.6 REPL 内的“基础设施 hooks”
+
+`REPL.tsx` 中除了 query 相关逻辑，还挂了很多基础设施型 hooks。比较关键的有：
+
+- `useManagePlugins(...)`
+  - 管理插件加载与安装
+- `useSwarmInitialization(...)`
+  - 初始化 swarm / teammate 上下文
+- `useRemoteSession(...)`
+  - 远端 session transport
+- `useDirectConnect(...)`
+  - direct connect transport
+- `useSSHSession(...)`
+  - SSH 远程 transport
+- `useQueueProcessor(...)`
+  - 处理排队命令
+- `useInboxPoller(...)`
+  - 轮询 inbox / mailbox
+- `useMailboxBridge(...)`
+  - 把 mailbox 消息桥接成新 prompt
+- `useScheduledTasks(...)`
+  - 调度 cron / scheduled tasks
+
+这里能看出 REPL 的定位：它不是单纯渲染组件，而是整个“交互态会话内核”。
+
+### 14.7 `useQueueProcessor(...)`、`handleIncomingPrompt(...)`、`useMailboxBridge(...)`
+
+三者共同构成“非键盘输入进入 query”的链路：
+
+```text
+队列中的 queuedCommands
+-> useQueueProcessor(...)
+-> executeQueuedInput
+-> handlePromptSubmit(...)
+
+mailbox / teammate / task / scheduled prompt
+-> handleIncomingPrompt(...)
+-> onQuery(...)
+-> query(...)
+```
+
+也就是说，用户键盘输入只是 REPL 的一个来源，系统内部的很多自动事件最终也会汇合到同一条 `onQuery -> query` 主链。
+
+## 15. MCP 深入调用链
+
+这一节只聚焦 MCP，回答三个问题：
+
+- 配置从哪来
+- 连接是怎么建立和维护的
+- tools / commands / resources 是怎么注入到系统里的
+
+### 15.1 MCP 总图
+
+```mermaid
+flowchart TD
+    A["main.tsx / useManageMCPConnections"] --> B["services/mcp/config.ts:getClaudeCodeMcpConfigs()"]
+    A --> C["services/mcp/claudeai.ts:fetchClaudeAIMcpConfigsIfEligible()"]
+    B --> D["合并 enterprise/user/project/local/plugin/dynamic 配置"]
+    C --> E["claude.ai connectors"]
+    D --> F["去重 / 策略过滤 / disabled 处理"]
+    E --> F
+    F --> G["services/mcp/client.ts:getMcpToolsCommandsAndResources()"]
+    G --> H["connectToServer()"]
+    H --> I["fetchToolsForClient()"]
+    H --> J["fetchCommandsForClient()"]
+    H --> K["fetchResourcesForClient()"]
+    I --> L["注入 appState.mcp.tools"]
+    J --> M["注入 appState.mcp.commands"]
+    K --> N["注入 appState.mcp.resources"]
+    K --> O["必要时附加 List/ReadMcpResourceTool"]
+    L --> P["REPL/useMergedTools"]
+    M --> Q["REPL/useMergedCommands"]
+    N --> R["ToolUseContext.options.mcpResources"]
+```
+
+### 15.2 配置来源：`getClaudeCodeMcpConfigs()`
+
+关键入口：
+
+- [`services/mcp/config.ts`](../services/mcp/config.ts:1071)
+
+它会按 scope 拉取配置：
+
+- enterprise
+- user
+- project
+- local
+- plugin
+- dynamic servers
+
+其中有几条重要规则：
+
+1. 如果存在 enterprise MCP config，则它拥有排他控制权
+2. 如果 policy 锁定为 plugin-only，则 user/project/local 会被抑制
+3. project servers 只有 approved 才会进入
+4. plugin MCP servers 会和手工配置做内容级去重，而不是只按名字去重
+5. 最终再统一做 policy filtering
+
+所以 `getClaudeCodeMcpConfigs()` 的角色不是“读一个文件”，而是“生成 Claude Code 自身允许的 MCP 配置视图”。
+
+### 15.3 `getAllMcpConfigs()`
+
+如果需要包括 claude.ai connectors 的完整视图，则会走：
+
+- `getAllMcpConfigs()`
+
+它会：
+
+- 并行启动 `fetchClaudeAIMcpConfigsIfEligible()`
+- 先拿 `getClaudeCodeMcpConfigs()`
+- 再把 claude.ai servers 叠上来
+- 再做 claude.ai vs manual server 的内容级去重
+
+这说明 claude.ai connectors 在架构上属于“额外一层低优先级来源”。
+
+### 15.4 `main.tsx` 中的 MCP 启动策略
+
+在 [`main.tsx`](../main.tsx:1788) 附近，MCP 启动策略分成两部分：
+
+1. 提前异步 kick off
+   - `claudeaiConfigPromise`
+   - `mcpConfigPromise`
+2. 但不在最早阶段立刻 `prefetchAllMcpResources(...)`
+   - 资源预取会延后到 trust dialog 之后
+
+这样做的目的很明显：
+
+- 尽早并行文件读取和网络请求
+- 但把真正连接与资源加载延后到信任边界之后
+
+### 15.5 headless 路径里的 MCP 连接
+
+在非交互/headless 模式下，`main.tsx` 里有一个 `connectMcpBatch(...)`：
+
+- 先把服务器以 `pending` 状态写入 `headlessStore`
+- 然后调用 `getMcpToolsCommandsAndResources(...)`
+- 每个 server 连接完成后，把返回的 `client/tools/commands` 合并回 store
+
+也就是说 headless 模式下 MCP 不是另起一套逻辑，而是把连接结果直接写回 headless store。
+
+### 15.6 `getMcpToolsCommandsAndResources(...)`
+
+关键入口：
+
+- [`services/mcp/client.ts`](../services/mcp/client.ts:2226)
+
+这是真正的 MCP 接入核心。
+
+它会：
+
+1. 拿到所有 config entries
+2. 把 disabled servers 单独标记为 `disabled`
+3. 按是否 local server 分组
+   - local servers：较低并发
+   - remote servers：较高并发
+4. 对每个 server 执行 `processServer(...)`
+
+而 `processServer(...)` 会继续做：
+
+- 跳过 cached needs-auth 的 server
+- `connectToServer(...)`
+- 如果不是 `connected`，按 `needs-auth` / `failed` 等状态回传
+- 如果成功连接：
+  - `fetchToolsForClient(client)`
+  - `fetchCommandsForClient(client)`
+  - `fetchMcpSkillsForClient(client)`，若启用
+  - `fetchResourcesForClient(client)`，若支持 resources
+- 如果某个 server 支持 resources，并且全局还没加过资源工具，则把
+  - `ListMcpResourcesTool`
+  - `ReadMcpResourceTool`
+  一并塞进 tools
+
+这一步非常关键，因为它说明：
+
+- MCP resource 工具不是每个 server 都各带一份
+- 而是在“系统首次发现支持 resources 的 server 时”统一注入一次
+
+### 15.7 `prefetchAllMcpResources(...)`
+
+`prefetchAllMcpResources(...)` 是个包装器，它内部还是调用 `getMcpToolsCommandsAndResources(...)`，只是把所有结果聚合起来，最后 resolve：
+
+- `clients`
+- `tools`
+- `commands`
+
+它更像“启动期预热器”，不是新的连接实现。
+
+### 15.8 交互态的连接管理：`MCPConnectionManager` + `useManageMCPConnections()`
+
+REPL 交互态下，MCP 的主入口不是 `main.tsx`，而是：
+
+- [`services/mcp/MCPConnectionManager.tsx`](../services/mcp/MCPConnectionManager.tsx)
+- [`services/mcp/useManageMCPConnections.ts`](../services/mcp/useManageMCPConnections.ts)
+
+`MCPConnectionManager` 本身只是个 Provider，把：
+
+- `reconnectMcpServer`
+- `toggleMcpServer`
+
+挂到 context 里。
+
+真正重活都在 `useManageMCPConnections()`。
+
+### 15.9 `useManageMCPConnections()` 的两阶段连接
+
+`useManageMCPConnections()` 里有两个关键 effect。
+
+第一阶段，初始化 pending 状态：
+
+- `getClaudeCodeMcpConfigs(dynamicMcpConfig)`
+- 根据当前配置把 server 放进 `appState.mcp.clients`
+- stale 的 plugin servers 会被清理掉
+
+第二阶段，真正连接：
+
+1. Phase 1：连 Claude Code configs
+   - `getClaudeCodeMcpConfigs(dynamicMcpConfig, claudeaiPromise)`
+   - `getMcpToolsCommandsAndResources(onConnectionAttempt, enabledConfigs)`
+2. Phase 2：等 claude.ai configs
+   - `fetchClaudeAIMcpConfigsIfEligible()`
+   - policy filtering
+   - 和 manual configs 去重
+   - 把 claude.ai servers 先写成 `pending`
+   - 再调用 `getMcpToolsCommandsAndResources(...)`
+
+所以交互态的 MCP 是一个明显的“双阶段渐进加载”模型：
+
+- 先快的本地/Claude Code 配置
+- 再慢的 claude.ai connectors
+
+### 15.10 MCP 怎么进入 REPL 和 query
+
+最终 MCP 结果会进入 app state：
+
+- `appState.mcp.clients`
+- `appState.mcp.tools`
+- `appState.mcp.commands`
+- `appState.mcp.resources`
+
+然后通过：
+
+- `useMergedClients(...)`
+- `useMergedTools(...)`
+- `useMergedCommands(...)`
+- `getToolUseContext(...).options.mcpResources`
+
+进入 REPL 和 query 主循环。
+
+所以 MCP 并不是“工具系统外的一条旁路”，而是“不断更新 appState，再被 REPL/tool runtime 吸收”的主路径成员。
+
+## 16. AgentTool / 子代理深入调用链
+
+这一节回答：
+
+- `AgentTool` 是怎么决定一个子代理该怎么跑的
+- `runAgent()` 如何复用主 query 链
+- 后台 agent 与恢复是如何实现的
+
+### 16.1 AgentTool 总图
+
+```mermaid
+flowchart TD
+    A["AgentTool.call()"] --> B["选择 selectedAgent / fork path / teammate path"]
+    B --> C["resolveAgentTools()"]
+    C --> D["组装 worker tool pool"]
+    D --> E{"sync 还是 async"}
+    E -->|sync| F["runAgent()"]
+    E -->|async| G["registerAsyncAgent()"]
+    G --> H["runAsyncAgentLifecycle()"]
+    H --> F
+    F --> I["createSubagentContext()"]
+    I --> J["query()"]
+    J --> K["子代理 tools / MCP / hooks"]
+    K --> L["sidechain transcript / metadata / progress"]
+    L --> M["finalizeAgentTool()"]
+    M --> N["同步结果或后台任务结果"]
+```
+
+### 16.2 `AgentTool.call()`
+
+入口：
+
+- [`tools/AgentTool/AgentTool.tsx`](../tools/AgentTool/AgentTool.tsx)
+
+`AgentTool.call()` 是总入口，首先做的是“分流”而不是“执行”。
+
+它会依次判断：
+
+1. 是否是 team spawn
+2. 是否是 fork path
+3. 选中哪个 `selectedAgent`
+4. 是否后台运行 `shouldRunAsync`
+5. 是否启用 worktree isolation
+
+然后才准备 `runAgentParams`。
+
+### 16.3 `resolveAgentTools(...)`
+
+关键函数：
+
+- [`tools/AgentTool/agentToolUtils.ts`](../tools/AgentTool/agentToolUtils.ts:122)
+
+它负责把 agent frontmatter / definition 里的：
+
+- `tools`
+- `disallowedTools`
+- `permissionMode`
+
+解析成真正可用工具集。
+
+其逻辑是：
+
+1. 先基于 `filterToolsForAgent(...)` 过滤当前可见工具
+2. 再按 `disallowedTools` 去掉明确禁用项
+3. 如果 `tools` 是 `undefined` 或 `['*']`，则允许全部剩余工具
+4. 否则逐个解析 tool spec，只保留有效工具
+5. 如果 spec 里有 `Agent(...)` 规则，则同时抽取 `allowedAgentTypes`
+
+因此 `resolveAgentTools(...)` 的定位是：
+
+- 从“全量可见工具池”
+- 变成“该 agent 真正允许使用的工具子集”
+
+### 16.4 `AgentTool.call()` 如何准备 worker tool pool
+
+在 `AgentTool.call()` 中，会先构造 worker 自己的 permission context：
+
+```text
+appState.toolPermissionContext
+-> mode: selectedAgent.permissionMode ?? 'acceptEdits'
+-> assembleToolPool(workerPermissionContext, appState.mcp.tools)
+```
+
+这说明一个关键设计：
+
+- worker 的工具池独立于 parent 当前对工具的临时限制
+- 它按 worker 自己的 permission mode 重新装配
+
+fork path 是特殊例外：
+
+- 为了 prompt cache 命中，需要保留 parent 的 exact tools 和 system prompt 前缀
+
+### 16.5 sync / async 分叉
+
+`AgentTool.call()` 的大分叉在这里：
+
+- `shouldRunAsync === true`
+- 否则 sync
+
+#### sync path
+
+同步路径直接：
+
+- 创建 `syncAgentId`
+- 调 `runAgent(...)`
+- 在本线程里消费消息
+- 通过 `onProgress(...)` 把 agent 进度回灌 UI
+- 最终 `finalizeAgentTool(...)`
+
+#### async path
+
+异步路径则：
+
+- `registerAsyncAgent(...)`
+- 如果有名字则写入 `agentNameRegistry`
+- `runAsyncAgentLifecycle(...)`
+- 生命周期内部再调用 `runAgent(...)`
+- 结果进入 background task 系统
+
+也就是说，`runAgent(...)` 是 sync 和 async 共用的执行核心；两者主要差异在外围调度和生命周期管理。
+
+### 16.6 `runAgent(...)`
+
+入口：
+
+- [`tools/AgentTool/runAgent.ts`](../tools/AgentTool/runAgent.ts:248)
+
+`runAgent(...)` 是子代理执行链的核心状态机。
+
+它做的关键事情包括：
+
+1. 解析 agent model
+2. 生成 `agentId`
+3. 处理 forkContextMessages
+4. 准备 agent 专属 `readFileState`
+5. 获取 `userContext` / `systemContext`
+6. 根据 agent 类型裁剪 context
+   - 例如 Explore / Plan 会裁掉 `claudeMd` 或 `gitStatus`
+7. 计算 agent 专属 permission mode
+8. `resolveAgentTools(...)`
+9. 构建 agent system prompt
+10. 运行 SubagentStart hooks
+11. 预加载 agent frontmatter 里的 skills
+12. 初始化 agent-specific MCP servers
+13. `createSubagentContext(...)`
+14. 调 `query(...)`
+15. 把子代理消息写 sidechain transcript 和 metadata
+
+最重要的一点是：`runAgent(...)` 没有发明新执行模型，它只是把主 query 链再跑一遍，但换成“子代理自己的上下文”。
+
+### 16.7 `createSubagentContext(...)`
+
+关键入口：
+
+- [`utils/forkedAgent.ts`](../utils/forkedAgent.ts:345)
+
+它的职责是从 parent `ToolUseContext` 派生一个 child context。
+
+默认策略是：
+
+- `readFileState` 克隆
+- `contentReplacementState` 克隆
+- `nestedMemoryAttachmentTriggers` / `dynamicSkillDirTriggers` / `discoveredSkillNames` 新建
+- `setAppState` 默认变成 no-op
+- `setAppStateForTasks` 仍然指向 root store
+- `abortController` 默认派生 child controller
+- 默认给 child 打开 `shouldAvoidPermissionPrompts`
+
+这说明它的核心目标是：
+
+- 保证子代理有运行时隔离
+- 但仍保留必要的 root task 通道
+
+### 16.8 `runAgent()` 和 `query()` 的关系
+
+`runAgent()` 末尾其实就是：
+
+```text
+query({
+  messages: initialMessages,
+  systemPrompt: agentSystemPrompt,
+  userContext: resolvedUserContext,
+  systemContext: resolvedSystemContext,
+  canUseTool,
+  toolUseContext: agentToolUseContext,
+  querySource,
+})
+```
+
+也就是说：
+
+- 子代理执行不是另一套 LLM loop
+- 它就是复用了主 `query()` 状态机
+
+所以项目里最深的执行核心始终只有一套：`query()`
+
+### 16.9 后台 agent 恢复：`resumeAgentBackground(...)`
+
+关键入口：
+
+- [`tools/AgentTool/resumeAgent.ts`](../tools/AgentTool/resumeAgent.ts:42)
+
+恢复流程：
+
+1. 根据 `agentId` 读取 transcript 和 metadata
+2. 清理 transcript 中不完整的 tool_use / orphaned thinking
+3. 重建 content replacement state
+4. 恢复 worktree path
+5. 重新找到原 agent definition
+6. 重新构造 worker tools
+7. 用“历史消息 + 新 prompt”作为 `runAgent(...)` 的 `promptMessages`
+8. 再次注册 async agent task
+9. 再次进入 `runAgent(...)`
+
+因此 resume 本质上不是“从中断点原地继续协程”，而是：
+
+- 从 sidechain transcript 重建上下文
+- 再重新发起一条新的 `runAgent(...)`
+
+### 16.10 AgentTool / SkillTool / slash command 的关系
+
+一个容易混淆但很重要的点是：
+
+- `AgentTool` 是模型可直接调用的工具
+- `SkillTool` 内部也会借用 `runAgent(...)`
+- 某些 slash command 处理逻辑里也会用 `runAgent(...)`
+
+换句话说，`runAgent(...)` 并不只服务于 `AgentTool`，它是“代理执行能力”的统一内核。
+
+## 17. 一张更完整的深层调用图
+
+```mermaid
+flowchart TD
+    A["REPL.tsx"] --> B["useMergedClients / useMergedTools / useMergedCommands"]
+    B --> C["getToolUseContext()"]
+    C --> D["handlePromptSubmit()"]
+    D --> E["processUserInput()"]
+    E --> F["query()"]
+
+    F --> G["services/api/claude.ts"]
+    G --> H["tool_use?"]
+    H -->|yes| I["runTools()"]
+    I --> J["runToolUse()"]
+    J --> K["AgentTool / SkillTool / BashTool / MCP tool"]
+
+    K --> L["AgentTool.call()"]
+    L --> M["resolveAgentTools()"]
+    M --> N["runAgent()"]
+    N --> O["createSubagentContext()"]
+    O --> F
+
+    A --> P["MCPConnectionManager"]
+    P --> Q["useManageMCPConnections()"]
+    Q --> R["getClaudeCodeMcpConfigs() + fetchClaudeAIMcpConfigsIfEligible()"]
+    R --> S["getMcpToolsCommandsAndResources()"]
+    S --> T["appState.mcp.clients/tools/commands/resources"]
+    T --> B
+    T --> C
+```
+
+## 18. `services/api/claude.ts` 深入调用链
+
+这一节聚焦“`query()` 到底是如何变成一次真实 API 请求的”，重点看：
+
+- 请求参数怎样被构造
+- tool schema 和 message 怎样标准化
+- streaming 如何消费
+- `withRetry(...)` 和 non-streaming fallback 怎样接管失败
+
+### 18.1 入口关系
+
+在 `query.ts` 里，模型调用最终会走到：
+
+- [`services/api/claude.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/services/api/claude.ts:752)
+  - `queryModelWithStreaming(...)`
+
+它本身只是一个薄封装：
+
+```text
+queryModelWithStreaming(...)
+-> withStreamingVCR(...)
+-> queryModel(...)
+```
+
+所以真正复杂的逻辑都在 `queryModel(...)` 这一层。
+
+### 18.2 从 `query()` 传入的核心输入
+
+API 层拿到的关键输入有：
+
+- `messages`
+- `systemPrompt`
+- `thinkingConfig`
+- `tools`
+- `signal`
+- `options`
+
+其中 `options` 里又包含：
+
+- `model`
+- `fallbackModel`
+- `querySource`
+- `maxOutputTokensOverride`
+- `taskBudget`
+- `toolChoice`
+- `temperatureOverride`
+- `getToolPermissionContext`
+- `agents`
+- `allowedAgentTypes`
+
+所以 API 层并不是简单“拿消息发请求”，它还同时掌握：
+
+- 当前工具池
+- 当前权限模式
+- 当前 agent 约束
+- 当前 caching / beta / effort / task budget 策略
+
+### 18.3 tool 过滤与 schema 构造
+
+API 层先会决定 `filteredTools`。
+
+关键逻辑：
+
+```text
+tools
+-> 如果 useToolSearch：
+   - deferred tools 默认不全量发送
+   - 只保留已在消息历史中被 discover 的 deferred tools
+   - ToolSearchTool 自己永远保留
+-> 否则剔除 ToolSearchTool
+```
+
+然后进一步计算：
+
+- 哪些工具 `defer_loading`
+- 是否需要 tool-search beta header
+- 是否需要跳过 global cache marker
+
+最后才构造 API 真正看到的 tool schema：
+
+```text
+filteredTools
+-> toolToAPISchema(tool, { ...上下文... })
+-> toolSchemas
+-> extraToolSchemas
+-> allTools
+```
+
+这里有个很重要的细节：
+
+- 发送给 API 的工具列表是 `filteredTools`
+- 但 `toolToAPISchema(...)` 里仍然会拿到完整 `tools`
+
+这么做是为了让 ToolSearchTool 的描述里仍能“知道所有可发现工具”，即：
+
+- 真正暴露给本轮 API 的工具集合
+- 和工具描述里参考的潜在工具全集
+
+并不完全相同。
+
+### 18.4 message 标准化链
+
+在构造请求时，消息会走一条比较长的标准化链：
+
+```text
+messages
+-> normalizeMessagesForAPI(messages, filteredTools)
+-> 若 model 不支持 tool search，再剥离 tool_reference / caller
+-> ensureToolResultPairing(...)
+-> stripAdvisorBlocks(...)
+-> stripExcessMediaItems(...)
+-> messagesForAPI
+```
+
+其中最关键的几个步骤：
+
+1. `normalizeMessagesForAPI(...)`
+   - 把内部消息结构转换成 API 可接受的消息数组
+2. `ensureToolResultPairing(...)`
+   - 修补 resume/teleport 场景可能出现的 tool_use / tool_result 对不齐问题
+3. `stripExcessMediaItems(...)`
+   - 避免 API 因媒体数量过多直接报错
+
+所以 `messagesForAPI` 是一份经过多轮“容错修复 + 协议标准化”的产物，而不是消息历史原样直传。
+
+### 18.5 system prompt 拼装链
+
+system prompt 在这一层也会被重新加工：
+
+```text
+原始 systemPrompt
++ attribution header
++ CLI sysprompt prefix
++ advisor instructions
++ chrome tool search instructions
+-> buildSystemPromptBlocks(...)
+-> system
+```
+
+其中还会叠加 prompt caching 策略：
+
+- `enablePromptCaching`
+- `global cache scope`
+- `cache breakpoints`
+
+也就是说，最终 API 看到的 `system` 并不只是一个字符串，而是一组带 cache 策略的 system blocks。
+
+### 18.6 动态 beta / output / thinking / task budget 参数
+
+API 层通过 `paramsFromContext(retryContext)` 动态构造参数。这个函数是整个请求装配的核心。
+
+它会基于当前：
+
+- model
+- retryContext
+- thinkingConfig
+- tool search
+- structured outputs
+- task budget
+- fast mode
+- cached microcompact
+- auto mode / afk mode
+
+来生成最终请求参数：
+
+- `messages`
+- `system`
+- `tools`
+- `tool_choice`
+- `betas`
+- `metadata`
+- `max_tokens`
+- `thinking`
+- `temperature`
+- `context_management`
+- `output_config`
+- `speed`
+
+这意味着很多 header/beta 不是静态配置，而是“每次请求按上下文即时装配”的。
+
+### 18.7 `withRetry(...)` 包住了 streaming 请求
+
+streaming 主请求不是裸调，而是：
+
+```text
+withRetry(
+  () => getAnthropicClient(...),
+  async (anthropic, attempt, context) => {
+    const params = paramsFromContext(context)
+    anthropic.beta.messages.create({ ...params, stream: true }).withResponse()
+  },
+  retryPolicy
+)
+```
+
+所以 retry 能调整的不只是“重新打一遍请求”，还包括：
+
+- `fallbackModel`
+- `maxTokensOverride`
+- `fastMode`
+- 其他跟 `RetryContext` 绑定的参数
+
+这也解释了为什么 `paramsFromContext(...)` 要设计成闭包函数，而不是先算好一个固定请求对象。
+
+### 18.8 streaming 读取链
+
+一旦拿到 stream，后面就是标准的流式消费：
+
+```text
+withRetry(...) 返回 stream
+-> for await (const event of stream)
+-> 维护 partialMessage / contentBlocks / usage / stopReason
+-> 持续 yield stream events / assistant message
+```
+
+这里还有一层 watchdog：
+
+- 若长时间没有 stream chunk
+- 会触发 idle timeout
+- 主动 abort 流，避免请求无期限挂住
+
+所以 streaming 链并不是“等 SDK 自己超时”，而是项目自己加了一层主动 watchdog。
+
+### 18.9 non-streaming fallback
+
+当 streaming 中途出错时，不一定直接失败。
+
+还会进入：
+
+- `executeNonStreamingRequest(...)`
+
+它同样被 `withRetry(...)` 包住，只是改成 non-streaming 的 `anthropic.beta.messages.create(...)`。
+
+这一层的作用是：
+
+- 从 streaming 错误里恢复
+- 在某些失败类型下用 bounded timeout 的 non-streaming 请求兜底
+
+但它并不是永远启用：
+
+- 某些 feature flag / env 打开时会禁用 fallback
+- 避免 mid-stream fallback 导致 tool 执行重复
+
+所以 streaming fallback 是“有保护、有条件、有代价”的恢复策略，而不是无脑兜底。
+
+### 18.10 API 链总结
+
+如果把 API 层压成一条链，可以记成：
+
+```text
+query()
+-> queryModelWithStreaming()
+-> 过滤 tools / 构造 tool schemas
+-> normalizeMessagesForAPI()
+-> build system prompt blocks
+-> paramsFromContext()
+-> withRetry(streaming create)
+-> stream loop
+-> 失败时可选 executeNonStreamingRequest()
+```
+
+它的本质定位是：
+
+- 不是“业务对话状态机”
+- 而是“请求构造、协议适配、流式消费、失败恢复”的统一执行层
+
+## 19. BashTool + 权限系统 深入调用链
+
+这一节聚焦整个项目里最复杂也最有代表性的工具链：
+
+- `BashTool`
+- `useCanUseTool`
+- `hasPermissionsToUseTool`
+- classifier
+- hooks
+- 交互式权限弹窗
+
+### 19.1 总图
+
+```mermaid
+flowchart TD
+    A["toolExecution.ts:runToolUse()"] --> B["runPreToolUseHooks()"]
+    B --> C["resolveHookPermissionDecision()"]
+    C --> D["useCanUseTool / hasPermissionsToUseTool"]
+    D --> E{"allow / deny / ask"}
+    E -->|allow| F["BashTool.call()"]
+    E -->|deny| G["生成 tool_result error + PermissionDenied hooks"]
+    E -->|ask| H["interactive / swarm / coordinator permission handler"]
+    H --> I{"用户或自动化批准?"}
+    I -->|yes| F
+    I -->|no| G
+
+    F --> J["runShellCommand()"]
+    J --> K["stdout/stderr/背景任务/沙箱处理"]
+    K --> L["BashTool.mapToolResultToToolResultBlockParam()"]
+    L --> M["tool_result message"]
+```
+
+### 19.2 权限上下文从哪里来
+
+权限模式不是到了工具调用时才临时决定的，而是在启动期就初始化了。
+
+关键入口在 [`main.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/main.tsx:1392) 到 [`main.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/main.tsx:1778) 这一段。
+
+主链是：
+
+```text
+initialPermissionModeFromCLI(...)
+-> initializeToolPermissionContext(...)
+-> removeDangerousPermissions(...)
+-> stripDangerousPermissionsForAutoMode(...)
+-> toolPermissionContext
+-> getTools(toolPermissionContext)
+-> REPL / ToolUseContext / query
+```
+
+也就是说，权限系统从一开始就在影响：
+
+- 可见工具池
+- 运行时工具调用策略
+- UI 中的权限模式状态
+
+### 19.3 `useCanUseTool(...)`
+
+REPL 里真正传给 `query()` 和 `toolExecution.ts` 的 `canUseTool`，来自：
+
+- [`hooks/useCanUseTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/hooks/useCanUseTool.tsx)
+
+它相当于权限系统的“前端控制器”。
+
+主逻辑是：
+
+```text
+useCanUseTool(...)
+-> createPermissionContext(...)
+-> hasPermissionsToUseTool(...)
+-> 如果 allow，直接返回
+-> 如果 deny，记录日志/通知后返回
+-> 如果 ask：
+   - coordinator handler
+   - swarm worker handler
+   - speculative bash classifier 快速批准
+   - interactive permission handler
+```
+
+所以 `useCanUseTool(...)` 并不自己做策略判断，它负责：
+
+- 调策略层
+- 处理 ask 分支下的不同交互通道
+- 把结果包装成统一 `PermissionDecision`
+
+### 19.4 `hasPermissionsToUseTool(...)`
+
+真正的策略判断核心在：
+
+- [`utils/permissions/permissions.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/permissions.ts)
+
+在你这次关心的链路里，它最重要的逻辑是：
+
+1. 先走工具自己的 `checkPermissions(...)`
+2. 如果结果是 `allow`，直接通过
+3. 如果结果是 `ask`：
+   - `dontAsk` 模式转成 `deny`
+   - `auto` 模式尝试 classifier
+   - 否则保留 `ask`
+
+auto mode 下又有多层快速路径：
+
+- 某些 safety check 不允许 classifier 接管
+- `requiresUserInteraction()` 的工具不能自动放行
+- PowerShell 有特殊逻辑
+- 如果 `acceptEdits` 模式下本来就会 `allow`，则跳过 classifier
+- 如果工具在 auto-mode allowlist 里，也直接放行
+- 否则才真正调用 `classifyYoloAction(...)`
+
+所以权限判断并不是“一次性 if/else”，而是一条层层短路的判定链。
+
+### 19.5 auto mode classifier 链
+
+当进入 auto mode classifier 时，主路径是：
+
+```text
+formatActionForClassifier(tool.name, input)
+-> classifyYoloAction(
+     context.messages,
+     action,
+     context.options.tools,
+     toolPermissionContext,
+     abortSignal
+   )
+-> classifierResult
+-> allow / deny / unavailable / transcriptTooLong
+```
+
+这一层还会：
+
+- 记录 classifier token / latency / cost telemetry
+- 更新 denial tracking
+- 在 denial limit hit 时回退到人工 review
+
+所以 auto mode classifier 本质上是一条“有状态的权限副回路”，而不是纯粹 stateless 的模型判断。
+
+### 19.6 `runToolUse()` 是怎么串权限和工具执行的
+
+在 [`services/tools/toolExecution.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/services/tools/toolExecution.ts) 里，权限和工具执行的顺序大致是：
+
+```text
+runToolUse(...)
+-> schema parse
+-> 若是 Bash，startSpeculativeClassifierCheck(...)
+-> runPreToolUseHooks(...)
+-> resolveHookPermissionDecision(...)
+-> canUseTool(...)
+-> 若 deny/ask 未通过，直接构造失败 tool_result
+-> 若 allow，才真正 tool.call(...)
+-> runPostToolUseHooks(...)
+```
+
+所以权限判断发生在：
+
+- pre hooks 之后
+- 真正 `tool.call(...)` 之前
+
+这是项目里工具执行的统一协议。
+
+### 19.7 Bash 的 speculative classifier
+
+`runToolUse()` 对 Bash 做了一个特殊优化：
+
+- 在真正 permission dialog 之前，先 `startSpeculativeClassifierCheck(...)`
+- 让 bash allow classifier 提前并行跑起来
+
+然后 `useCanUseTool(...)` 的 `ask` 分支里会：
+
+- `peekSpeculativeClassifierCheck(...)`
+- 在一个短暂 grace period 内等它
+- 如果 high confidence match，则直接批准
+- 避免 permission dialog 闪出来再消失
+
+这说明 Bash 的权限链专门做过“交互体验优化”，不是简单串行审批。
+
+### 19.8 `BashTool` 自身的权限与只读判定
+
+[`tools/BashTool/BashTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/BashTool.tsx:420) 里定义了 BashTool 的几个关键点：
+
+- `isConcurrencySafe(input)`
+  - 依赖 `isReadOnly(input)`
+- `isReadOnly(input)`
+  - 通过 `checkReadOnlyConstraints(...)` 判断
+- `toAutoClassifierInput(input)`
+  - 把 `command` 提供给 auto classifier
+- `preparePermissionMatcher({ command })`
+  - 为 hooks / permission matcher 准备 compound command 级别的匹配器
+- `checkPermissions(input, context)`
+  - 调 `bashToolHasPermission(input, context)`
+
+也就是说，BashTool 把“shell 命令级安全语义”封装在工具自身，而不是全塞进通用权限系统里。
+
+### 19.9 `bashToolHasPermission(...)`
+
+真正的 Bash 专属权限逻辑在：
+
+- [`tools/BashTool/bashPermissions.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/bashPermissions.ts)
+
+它负责：
+
+- 解析 shell command
+- 提取 command prefix / subcommand prefix
+- 匹配 allow/ask/deny 规则
+- 跑 bash classifier，若启用
+- 路径、sed、mode、sandbox 等特定约束检查
+
+这层的定位是：
+
+- 它不是 UI 权限系统
+- 它是“Bash 语义感知的权限判断器”
+
+也因此，Bash 的 `checkPermissions(...)` 会比别的工具复杂得多。
+
+### 19.10 `BashTool.call(...)`
+
+权限通过后，才真正进入：
+
+- [`tools/BashTool/BashTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/BashTool.tsx:624)
+
+核心链路：
+
+```text
+BashTool.call(input, toolUseContext, ...)
+-> 如是 simulated sed edit，直接 applySedEdit(...)
+-> runShellCommand(...)
+-> 持续产生 bash_progress
+-> interpretCommandResult(...)
+-> sandbox/failure 注解
+-> 若失败则 throw ShellError
+-> 若成功则整理 stdout / persisted output
+-> 记录 bash telemetry
+-> 返回标准工具结果
+```
+
+这里要注意几点：
+
+1. `runShellCommand(...)` 是真正执行 shell 的地方
+2. `onProgress(...)` 会把 stdout 增量回推给 UI
+3. 大输出会持久化到文件，再把路径包装进 tool result
+4. BashTool 还内建了 background task 语义
+
+所以 `BashTool.call(...)` 不只是“spawn 一个进程”，而是一个带：
+
+- 流式输出
+- 中断处理
+- sandbox 注解
+- 大输出持久化
+- 后台任务管理
+
+的完整命令执行 runtime。
+
+### 19.11 deny / ask 未通过时系统怎么收束
+
+如果 permission 没通过，`runToolUse()` 不会进入 `tool.call(...)`，而是直接构造：
+
+- 带 `tool_result` 的 user message
+- `is_error: true`
+- 可选附加 image blocks
+
+并且在 auto mode classifier deny 时，还会：
+
+- 跑 `PermissionDenied hooks`
+- 如果 hook 表示可重试，再给模型追加一条 meta message
+
+所以工具失败不只是“抛个异常”，而是会被转写成后续模型可消费的消息。
+
+### 19.12 这条链的本质
+
+把整个 Bash 权限执行链压缩成一句话就是：
+
+```text
+runToolUse()
+-> pre hooks
+-> hook/permission/classifier/coordinator/swarm/interactive 多层决策
+-> BashTool.call()
+-> runShellCommand()
+-> tool_result
+```
+
+这条链也能代表整个项目的工具执行哲学：
+
+- 策略判断尽量前置
+- 交互审批和自动审批共存
+- 具体工具保留自己的领域安全语义
+- 所有结果最后都回到统一 message / tool_result 协议
+
+## 20. 现在最值得继续深挖的两块
+
+如果还继续往下走，我建议下一轮从这两块里选：
+
+- `utils/permissions/yoloClassifier.ts`
+  - 把 classifier prompt、两阶段 XML classifier、telemetry、上下文裁剪彻底拆开
+- `runShellCommand(...)` 及其后台任务链
+  - 把 Bash 的真实执行、输出累积、后台化、持久化、sandbox 适配再细化一层
+
+这两块已经处在当前项目“最深的执行叶子节点”附近了。

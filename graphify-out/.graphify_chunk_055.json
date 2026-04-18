@@ -1,0 +1,16 @@
+{"nodes":[
+{"id":"ink/hooks/use-terminal-focus.ts","type":"module","name":"use terminal focus hook","source_file":"ink/hooks/use-terminal-focus.ts"},
+{"id":"ink/hooks/use-search-highlight.ts","type":"module","name":"use search highlight hook","source_file":"ink/hooks/use-search-highlight.ts"},
+{"id":"migrations/migrateBypassPermissionsAcceptedToSettings.ts","type":"module","name":"migration bypass permissions accepted to settings","source_file":"migrations/migrateBypassPermissionsAcceptedToSettings.ts"},
+{"id":"migrations/migrateLegacyOpusToCurrent.ts","type":"module","name":"migration legacy opus to current","source_file":"migrations/migrateLegacyOpusToCurrent.ts"},
+{"id":"migrations/migrateOpusToOpus1m.ts","type":"module","name":"migration opus to opus1m","source_file":"migrations/migrateOpusToOpus1m.ts"},
+{"id":"migrations/migrateReplBridgeEnabledToRemoteControlAtStartup.ts","type":"module","name":"migration repl bridge to remote control","source_file":"migrations/migrateReplBridgeEnabledToRemoteControlAtStartup.ts"},
+{"id":"migrations/migrateSonnet45ToSonnet46.ts","type":"module","name":"migration sonnet45 to sonnet46","source_file":"migrations/migrateSonnet45ToSonnet46.ts"},
+{"id":"migrations/migrateAutoUpdatesToSettings.ts","type":"module","name":"migration auto updates to settings","source_file":"migrations/migrateAutoUpdatesToSettings.ts"},
+{"id":"migrations/resetAutoModeOptInForDefaultOffer.ts","type":"module","name":"reset auto mode opt in","source_file":"migrations/resetAutoModeOptInForDefaultOffer.ts"}
+],"edges":[
+{"source":"migrations/migrateLegacyOpusToCurrent.ts","target":"migrations/migrateOpusToOpus1m.ts","relation":"semantically_similar_to","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"migrations/migrateLegacyOpusToCurrent.ts"},
+{"source":"migrations/migrateSonnet45ToSonnet46.ts","target":"migrations/migrateOpusToOpus1m.ts","relation":"semantically_similar_to","confidence_score":0.91,"extraction_type":"INFERRED","source_file":"migrations/migrateSonnet45ToSonnet46.ts"},
+{"source":"migrations/migrateAutoUpdatesToSettings.ts","target":"migrations/resetAutoModeOptInForDefaultOffer.ts","relation":"conceptually_related_to","confidence_score":0.85,"extraction_type":"INFERRED","source_file":"migrations/migrateAutoUpdatesToSettings.ts"},
+{"source":"ink/hooks/use-search-highlight.ts","target":"ink/hooks/use-terminal-focus.ts","relation":"conceptually_related_to","confidence_score":0.62,"extraction_type":"AMBIGUOUS","source_file":"ink/hooks/use-search-highlight.ts"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

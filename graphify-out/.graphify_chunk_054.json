@@ -1,0 +1,18 @@
+{"nodes":[
+{"id":"ink/hooks/use-animation-frame.ts","type":"module","name":"use animation frame hook","source_file":"ink/hooks/use-animation-frame.ts"},
+{"id":"ink/hooks/use-stdin.ts","type":"module","name":"use stdin hook","source_file":"ink/hooks/use-stdin.ts"},
+{"id":"ink/hooks/use-app.ts","type":"module","name":"use app hook","source_file":"ink/hooks/use-app.ts"},
+{"id":"ink/hooks/use-tab-status.ts","type":"module","name":"use tab status hook","source_file":"ink/hooks/use-tab-status.ts"},
+{"id":"ink/hooks/use-selection.ts","type":"module","name":"use selection hook","source_file":"ink/hooks/use-selection.ts"},
+{"id":"ink/hooks/use-input.ts","type":"module","name":"use input hook","source_file":"ink/hooks/use-input.ts"},
+{"id":"ink/hooks/use-terminal-viewport.ts","type":"module","name":"use terminal viewport hook","source_file":"ink/hooks/use-terminal-viewport.ts"},
+{"id":"ink/hooks/use-declared-cursor.ts","type":"module","name":"use declared cursor hook","source_file":"ink/hooks/use-declared-cursor.ts"},
+{"id":"ink/hooks/use-interval.ts","type":"module","name":"use interval hook","source_file":"ink/hooks/use-interval.ts"},
+{"id":"ink/hooks/use-terminal-title.ts","type":"module","name":"use terminal title hook","source_file":"ink/hooks/use-terminal-title.ts"}
+],"edges":[
+{"source":"ink/hooks/use-animation-frame.ts","target":"ink/hooks/use-interval.ts","relation":"semantically_similar_to","confidence_score":0.96,"extraction_type":"EXTRACTED","source_file":"ink/hooks/use-animation-frame.ts"},
+{"source":"ink/hooks/use-stdin.ts","target":"ink/hooks/use-input.ts","relation":"conceptually_related_to","confidence_score":0.96,"extraction_type":"EXTRACTED","source_file":"ink/hooks/use-stdin.ts"},
+{"source":"ink/hooks/use-tab-status.ts","target":"ink/hooks/use-terminal-title.ts","relation":"conceptually_related_to","confidence_score":0.8,"extraction_type":"INFERRED","source_file":"ink/hooks/use-tab-status.ts"},
+{"source":"ink/hooks/use-selection.ts","target":"ink/hooks/use-input.ts","relation":"conceptually_related_to","confidence_score":0.84,"extraction_type":"INFERRED","source_file":"ink/hooks/use-selection.ts"},
+{"source":"ink/hooks/use-terminal-viewport.ts","target":"ink/hooks/use-declared-cursor.ts","relation":"conceptually_related_to","confidence_score":0.78,"extraction_type":"INFERRED","source_file":"ink/hooks/use-terminal-viewport.ts"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

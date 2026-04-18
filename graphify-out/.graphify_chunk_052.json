@@ -1,0 +1,17 @@
+{"nodes":[
+{"id":"components/mcp/MCPToolListView.tsx","type":"module","name":"mcp tool list view","source_file":"components/mcp/MCPToolListView.tsx"},
+{"id":"components/mcp/ElicitationDialog.tsx","type":"module","name":"elicitation dialog","source_file":"components/mcp/ElicitationDialog.tsx"},
+{"id":"components/mcp/MCPSettings.tsx","type":"module","name":"mcp settings","source_file":"components/mcp/MCPSettings.tsx"},
+{"id":"components/mcp/MCPAgentServerMenu.tsx","type":"module","name":"mcp agent server menu","source_file":"components/mcp/MCPAgentServerMenu.tsx"},
+{"id":"components/mcp/MCPStdioServerMenu.tsx","type":"module","name":"mcp stdio server menu","source_file":"components/mcp/MCPStdioServerMenu.tsx"},
+{"id":"components/mcp/MCPToolDetailView.tsx","type":"module","name":"mcp tool detail view","source_file":"components/mcp/MCPToolDetailView.tsx"},
+{"id":"components/mcp/MCPRemoteServerMenu.tsx","type":"module","name":"mcp remote server menu","source_file":"components/mcp/MCPRemoteServerMenu.tsx"},
+{"id":"components/mcp/MCPListPanel.tsx","type":"module","name":"mcp list panel","source_file":"components/mcp/MCPListPanel.tsx"}
+],"edges":[
+{"source":"components/mcp/MCPSettings.tsx","target":"components/mcp/MCPListPanel.tsx","relation":"shares_data_with","confidence_score":0.99,"extraction_type":"EXTRACTED","source_file":"components/mcp/MCPSettings.tsx"},
+{"source":"components/mcp/MCPSettings.tsx","target":"components/mcp/MCPToolListView.tsx","relation":"shares_data_with","confidence_score":0.98,"extraction_type":"EXTRACTED","source_file":"components/mcp/MCPSettings.tsx"},
+{"source":"components/mcp/MCPSettings.tsx","target":"components/mcp/MCPToolDetailView.tsx","relation":"shares_data_with","confidence_score":0.98,"extraction_type":"EXTRACTED","source_file":"components/mcp/MCPSettings.tsx"},
+{"source":"components/mcp/MCPAgentServerMenu.tsx","target":"components/mcp/MCPStdioServerMenu.tsx","relation":"conceptually_related_to","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"components/mcp/MCPAgentServerMenu.tsx"},
+{"source":"components/mcp/MCPRemoteServerMenu.tsx","target":"components/mcp/MCPStdioServerMenu.tsx","relation":"conceptually_related_to","confidence_score":0.95,"extraction_type":"INFERRED","source_file":"components/mcp/MCPRemoteServerMenu.tsx"},
+{"source":"components/mcp/ElicitationDialog.tsx","target":"components/mcp/MCPSettings.tsx","relation":"conceptually_related_to","confidence_score":0.8,"extraction_type":"INFERRED","source_file":"components/mcp/ElicitationDialog.tsx"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

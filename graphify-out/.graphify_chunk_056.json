@@ -1,0 +1,12 @@
+{"nodes":[
+{"id":"migrations/migrateSonnet1mToSonnet45.ts","type":"module","name":"migration sonnet1m to sonnet45","source_file":"migrations/migrateSonnet1mToSonnet45.ts"},
+{"id":"migrations/resetProToOpusDefault.ts","type":"module","name":"reset pro to opus default","source_file":"migrations/resetProToOpusDefault.ts"},
+{"id":"migrations/migrateFennecToOpus.ts","type":"module","name":"migration fennec to opus","source_file":"migrations/migrateFennecToOpus.ts"},
+{"id":"migrations/migrateEnableAllProjectMcpServersToSettings.ts","type":"module","name":"migration enable all project mcp servers","source_file":"migrations/migrateEnableAllProjectMcpServersToSettings.ts"},
+{"id":"services/compact/prompt.ts","type":"module","name":"compact prompt","source_file":"services/compact/prompt.ts"},
+{"id":"services/compact/timeBasedMCConfig.ts","type":"module","name":"time based mc config","source_file":"services/compact/timeBasedMCConfig.ts"}
+],"edges":[
+{"source":"migrations/migrateSonnet1mToSonnet45.ts","target":"migrations/migrateSonnet45ToSonnet46.ts","relation":"semantically_similar_to","confidence_score":0.95,"extraction_type":"INFERRED","source_file":"migrations/migrateSonnet1mToSonnet45.ts"},
+{"source":"migrations/resetProToOpusDefault.ts","target":"migrations/migrateFennecToOpus.ts","relation":"semantically_similar_to","confidence_score":0.94,"extraction_type":"EXTRACTED","source_file":"migrations/resetProToOpusDefault.ts"},
+{"source":"migrations/migrateEnableAllProjectMcpServersToSettings.ts","target":"services/compact/prompt.ts","relation":"conceptually_related_to","confidence_score":0.4,"extraction_type":"AMBIGUOUS","source_file":"migrations/migrateEnableAllProjectMcpServersToSettings.ts"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

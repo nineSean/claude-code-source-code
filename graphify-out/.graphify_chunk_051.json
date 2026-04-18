@@ -1,0 +1,19 @@
+{"nodes":[
+{"id":"components/Spinner/SpinnerGlyph.tsx","type":"module","name":"spinner glyph","source_file":"components/Spinner/SpinnerGlyph.tsx"},
+{"id":"components/Spinner/GlimmerMessage.tsx","type":"module","name":"glimmer message","source_file":"components/Spinner/GlimmerMessage.tsx"},
+{"id":"components/Spinner/index.ts","type":"module","name":"spinner exports","source_file":"components/Spinner/index.ts"},
+{"id":"components/Spinner/useStalledAnimation.ts","type":"module","name":"stalled animation hook","source_file":"components/Spinner/useStalledAnimation.ts"},
+{"id":"components/Spinner/useShimmerAnimation.ts","type":"module","name":"shimmer animation hook","source_file":"components/Spinner/useShimmerAnimation.ts"},
+{"id":"components/agents/new-agent-creation/wizard-steps/MemoryStep.tsx","type":"module","name":"memory step","source_file":"components/agents/new-agent-creation/wizard-steps/MemoryStep.tsx"},
+{"id":"components/agents/new-agent-creation/wizard-steps/GenerateStep.tsx","type":"module","name":"generate step","source_file":"components/agents/new-agent-creation/wizard-steps/GenerateStep.tsx"},
+{"id":"components/mcp/MCPReconnect.tsx","type":"module","name":"mcp reconnect","source_file":"components/mcp/MCPReconnect.tsx"},
+{"id":"components/mcp/McpParsingWarnings.tsx","type":"module","name":"mcp parsing warnings","source_file":"components/mcp/McpParsingWarnings.tsx"},
+{"id":"components/mcp/CapabilitiesSection.tsx","type":"module","name":"capabilities section","source_file":"components/mcp/CapabilitiesSection.tsx"}
+],"edges":[
+{"source":"components/Spinner/index.ts","target":"components/Spinner/SpinnerGlyph.tsx","relation":"shares_data_with","confidence_score":0.99,"extraction_type":"EXTRACTED","source_file":"components/Spinner/index.ts"},
+{"source":"components/Spinner/index.ts","target":"components/Spinner/GlimmerMessage.tsx","relation":"shares_data_with","confidence_score":0.99,"extraction_type":"EXTRACTED","source_file":"components/Spinner/index.ts"},
+{"source":"components/Spinner/useStalledAnimation.ts","target":"components/Spinner/useShimmerAnimation.ts","relation":"semantically_similar_to","confidence_score":0.98,"extraction_type":"EXTRACTED","source_file":"components/Spinner/useStalledAnimation.ts"},
+{"source":"components/agents/new-agent-creation/wizard-steps/MemoryStep.tsx","target":"components/agents/new-agent-creation/wizard-steps/GenerateStep.tsx","relation":"conceptually_related_to","confidence_score":0.9,"extraction_type":"INFERRED","source_file":"components/agents/new-agent-creation/wizard-steps/MemoryStep.tsx"},
+{"source":"components/mcp/MCPReconnect.tsx","target":"components/mcp/McpParsingWarnings.tsx","relation":"conceptually_related_to","confidence_score":0.88,"extraction_type":"EXTRACTED","source_file":"components/mcp/MCPReconnect.tsx"},
+{"source":"components/mcp/CapabilitiesSection.tsx","target":"components/mcp/McpParsingWarnings.tsx","relation":"conceptually_related_to","confidence_score":0.72,"extraction_type":"INFERRED","source_file":"components/mcp/CapabilitiesSection.tsx"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

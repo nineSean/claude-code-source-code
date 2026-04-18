@@ -1,0 +1,18 @@
+{"nodes":[
+{"id":"components/tasks/AsyncAgentDetailDialog.tsx","type":"module","name":"async agent detail dialog","source_file":"components/tasks/AsyncAgentDetailDialog.tsx"},
+{"id":"components/tasks/RemoteSessionProgress.tsx","type":"module","name":"remote session progress","source_file":"components/tasks/RemoteSessionProgress.tsx"},
+{"id":"components/tasks/renderToolActivity.tsx","type":"module","name":"render tool activity","source_file":"components/tasks/renderToolActivity.tsx"},
+{"id":"components/tasks/RemoteSessionDetailDialog.tsx","type":"module","name":"remote session detail dialog","source_file":"components/tasks/RemoteSessionDetailDialog.tsx"},
+{"id":"components/tasks/ShellProgress.tsx","type":"module","name":"shell progress","source_file":"components/tasks/ShellProgress.tsx"},
+{"id":"components/tasks/BackgroundTaskStatus.tsx","type":"module","name":"background task status","source_file":"components/tasks/BackgroundTaskStatus.tsx"},
+{"id":"components/tasks/DreamDetailDialog.tsx","type":"module","name":"dream detail dialog","source_file":"components/tasks/DreamDetailDialog.tsx"},
+{"id":"components/tasks/taskStatusUtils.tsx","type":"module","name":"task status utils","source_file":"components/tasks/taskStatusUtils.tsx"},
+{"id":"components/tasks/BackgroundTasksDialog.tsx","type":"module","name":"background tasks dialog","source_file":"components/tasks/BackgroundTasksDialog.tsx"},
+{"id":"components/tasks/InProcessTeammateDetailDialog.tsx","type":"module","name":"in-process teammate detail dialog","source_file":"components/tasks/InProcessTeammateDetailDialog.tsx"}
+],"edges":[
+{"source":"components/tasks/AsyncAgentDetailDialog.tsx","target":"components/tasks/RemoteSessionDetailDialog.tsx","relation":"conceptually_related_to","confidence_score":0.96,"extraction_type":"EXTRACTED","source_file":"components/tasks/AsyncAgentDetailDialog.tsx"},
+{"source":"components/tasks/renderToolActivity.tsx","target":"components/tasks/taskStatusUtils.tsx","relation":"shares_data_with","confidence_score":0.93,"extraction_type":"EXTRACTED","source_file":"components/tasks/renderToolActivity.tsx"},
+{"source":"components/tasks/RemoteSessionProgress.tsx","target":"components/tasks/BackgroundTaskStatus.tsx","relation":"conceptually_related_to","confidence_score":0.9,"extraction_type":"EXTRACTED","source_file":"components/tasks/RemoteSessionProgress.tsx"},
+{"source":"components/tasks/BackgroundTasksDialog.tsx","target":"components/tasks/BackgroundTaskStatus.tsx","relation":"shares_data_with","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"components/tasks/BackgroundTasksDialog.tsx"},
+{"source":"components/tasks/InProcessTeammateDetailDialog.tsx","target":"components/tasks/AsyncAgentDetailDialog.tsx","relation":"conceptually_related_to","confidence_score":0.85,"extraction_type":"INFERRED","source_file":"components/tasks/InProcessTeammateDetailDialog.tsx"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

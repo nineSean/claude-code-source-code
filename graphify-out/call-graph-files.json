@@ -1,0 +1,689 @@
+{
+  "summary": {
+    "source_graph": "graphify-out/graph.json",
+    "description": "File-level cross-file call graph aggregated from function-level calls edges. Self-file calls excluded from edges and kept as node metadata.",
+    "cross_file_edges": 22,
+    "files_in_graph": 28,
+    "self_call_top": [
+      {
+        "file": "utils/bash/bashParser.ts",
+        "count": 411
+      },
+      {
+        "file": "utils/sessionStorage.ts",
+        "count": 194
+      },
+      {
+        "file": "native-ts/yoga-layout/index.ts",
+        "count": 142
+      },
+      {
+        "file": "utils/Cursor.ts",
+        "count": 114
+      },
+      {
+        "file": "utils/messages.ts",
+        "count": 80
+      },
+      {
+        "file": "utils/auth.ts",
+        "count": 76
+      },
+      {
+        "file": "utils/plugins/marketplaceManager.ts",
+        "count": 70
+      },
+      {
+        "file": "utils/tasks.ts",
+        "count": 55
+      },
+      {
+        "file": "utils/nativeInstaller/installer.ts",
+        "count": 51
+      },
+      {
+        "file": "utils/bash/ast.ts",
+        "count": 49
+      },
+      {
+        "file": "utils/plugins/pluginLoader.ts",
+        "count": 48
+      },
+      {
+        "file": "utils/permissions/filesystem.ts",
+        "count": 47
+      },
+      {
+        "file": "utils/git/gitFilesystem.ts",
+        "count": 47
+      },
+      {
+        "file": "services/mcp/config.ts",
+        "count": 45
+      },
+      {
+        "file": "services/mcp/auth.ts",
+        "count": 45
+      },
+      {
+        "file": "utils/hooks.ts",
+        "count": 44
+      },
+      {
+        "file": "utils/telemetry/sessionTracing.ts",
+        "count": 43
+      },
+      {
+        "file": "native-ts/color-diff/index.ts",
+        "count": 43
+      },
+      {
+        "file": "utils/permissions/permissionSetup.ts",
+        "count": 42
+      },
+      {
+        "file": "ink/screen.ts",
+        "count": 41
+      }
+    ],
+    "edge_weight_thresholds": {
+      "1": 22,
+      "2": 9,
+      "3": 4
+    }
+  },
+  "nodes": [
+    {
+      "id": "components/Settings/Config.tsx",
+      "label": "Config.tsx",
+      "path": "components/Settings/Config.tsx",
+      "group": "components",
+      "incoming_calls": 1,
+      "outgoing_calls": 7,
+      "self_calls": 2,
+      "total_cross_calls": 8
+    },
+    {
+      "id": "native-ts/color-diff/index.ts",
+      "label": "index.ts",
+      "path": "native-ts/color-diff/index.ts",
+      "group": "native-ts",
+      "incoming_calls": 0,
+      "outgoing_calls": 2,
+      "self_calls": 43,
+      "total_cross_calls": 2
+    },
+    {
+      "id": "native-ts/yoga-layout/index.ts",
+      "label": "index.ts",
+      "path": "native-ts/yoga-layout/index.ts",
+      "group": "native-ts",
+      "incoming_calls": 2,
+      "outgoing_calls": 0,
+      "self_calls": 142,
+      "total_cross_calls": 2
+    },
+    {
+      "id": "services/MagicDocs/prompts.ts",
+      "label": "prompts.ts",
+      "path": "services/MagicDocs/prompts.ts",
+      "group": "services",
+      "incoming_calls": 0,
+      "outgoing_calls": 1,
+      "self_calls": 3,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "services/SessionMemory/prompts.ts",
+      "label": "prompts.ts",
+      "path": "services/SessionMemory/prompts.ts",
+      "group": "services",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 6,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "services/policyLimits/index.ts",
+      "label": "index.ts",
+      "path": "services/policyLimits/index.ts",
+      "group": "services",
+      "incoming_calls": 3,
+      "outgoing_calls": 3,
+      "self_calls": 28,
+      "total_cross_calls": 6
+    },
+    {
+      "id": "services/remoteManagedSettings/index.ts",
+      "label": "index.ts",
+      "path": "services/remoteManagedSettings/index.ts",
+      "group": "services",
+      "incoming_calls": 3,
+      "outgoing_calls": 2,
+      "self_calls": 8,
+      "total_cross_calls": 5
+    },
+    {
+      "id": "services/settingsSync/index.ts",
+      "label": "index.ts",
+      "path": "services/settingsSync/index.ts",
+      "group": "services",
+      "incoming_calls": 0,
+      "outgoing_calls": 2,
+      "self_calls": 14,
+      "total_cross_calls": 2
+    },
+    {
+      "id": "services/teamMemorySync/index.ts",
+      "label": "index.ts",
+      "path": "services/teamMemorySync/index.ts",
+      "group": "services",
+      "incoming_calls": 2,
+      "outgoing_calls": 1,
+      "self_calls": 21,
+      "total_cross_calls": 3
+    },
+    {
+      "id": "tools/AgentTool/prompt.ts",
+      "label": "prompt.ts",
+      "path": "tools/AgentTool/prompt.ts",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 1,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/BashTool/UI.tsx",
+      "label": "UI.tsx",
+      "path": "tools/BashTool/UI.tsx",
+      "group": "tools",
+      "incoming_calls": 0,
+      "outgoing_calls": 5,
+      "self_calls": 0,
+      "total_cross_calls": 5
+    },
+    {
+      "id": "tools/BashTool/modeValidation.ts",
+      "label": "modeValidation.ts",
+      "path": "tools/BashTool/modeValidation.ts",
+      "group": "tools",
+      "incoming_calls": 2,
+      "outgoing_calls": 0,
+      "self_calls": 2,
+      "total_cross_calls": 2
+    },
+    {
+      "id": "tools/BashTool/pathValidation.ts",
+      "label": "pathValidation.ts",
+      "path": "tools/BashTool/pathValidation.ts",
+      "group": "tools",
+      "incoming_calls": 0,
+      "outgoing_calls": 1,
+      "self_calls": 11,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/BashTool/prompt.ts",
+      "label": "prompt.ts",
+      "path": "tools/BashTool/prompt.ts",
+      "group": "tools",
+      "incoming_calls": 3,
+      "outgoing_calls": 0,
+      "self_calls": 6,
+      "total_cross_calls": 3
+    },
+    {
+      "id": "tools/FileEditTool/prompt.ts",
+      "label": "prompt.ts",
+      "path": "tools/FileEditTool/prompt.ts",
+      "group": "tools",
+      "incoming_calls": 0,
+      "outgoing_calls": 1,
+      "self_calls": 2,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/FileReadTool/UI.tsx",
+      "label": "UI.tsx",
+      "path": "tools/FileReadTool/UI.tsx",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 2,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/FileWriteTool/UI.tsx",
+      "label": "UI.tsx",
+      "path": "tools/FileWriteTool/UI.tsx",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 1,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/FileWriteTool/prompt.ts",
+      "label": "prompt.ts",
+      "path": "tools/FileWriteTool/prompt.ts",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 0,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/MCPTool/UI.tsx",
+      "label": "UI.tsx",
+      "path": "tools/MCPTool/UI.tsx",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 4,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/PowerShellTool/modeValidation.ts",
+      "label": "modeValidation.ts",
+      "path": "tools/PowerShellTool/modeValidation.ts",
+      "group": "tools",
+      "incoming_calls": 0,
+      "outgoing_calls": 2,
+      "self_calls": 1,
+      "total_cross_calls": 2
+    },
+    {
+      "id": "tools/PowerShellTool/pathValidation.ts",
+      "label": "pathValidation.ts",
+      "path": "tools/PowerShellTool/pathValidation.ts",
+      "group": "tools",
+      "incoming_calls": 5,
+      "outgoing_calls": 1,
+      "self_calls": 6,
+      "total_cross_calls": 6
+    },
+    {
+      "id": "tools/PowerShellTool/prompt.ts",
+      "label": "prompt.ts",
+      "path": "tools/PowerShellTool/prompt.ts",
+      "group": "tools",
+      "incoming_calls": 2,
+      "outgoing_calls": 0,
+      "self_calls": 0,
+      "total_cross_calls": 2
+    },
+    {
+      "id": "tools/TaskListTool/prompt.ts",
+      "label": "prompt.ts",
+      "path": "tools/TaskListTool/prompt.ts",
+      "group": "tools",
+      "incoming_calls": 0,
+      "outgoing_calls": 7,
+      "self_calls": 0,
+      "total_cross_calls": 7
+    },
+    {
+      "id": "tools/TaskStopTool/UI.tsx",
+      "label": "UI.tsx",
+      "path": "tools/TaskStopTool/UI.tsx",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 0,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/ToolSearchTool/prompt.ts",
+      "label": "prompt.ts",
+      "path": "tools/ToolSearchTool/prompt.ts",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 0,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "tools/WebSearchTool/UI.tsx",
+      "label": "UI.tsx",
+      "path": "tools/WebSearchTool/UI.tsx",
+      "group": "tools",
+      "incoming_calls": 1,
+      "outgoing_calls": 0,
+      "self_calls": 0,
+      "total_cross_calls": 1
+    },
+    {
+      "id": "utils/config.ts",
+      "label": "config.ts",
+      "path": "utils/config.ts",
+      "group": "utils",
+      "incoming_calls": 7,
+      "outgoing_calls": 1,
+      "self_calls": 26,
+      "total_cross_calls": 8
+    },
+    {
+      "id": "utils/permissions/pathValidation.ts",
+      "label": "pathValidation.ts",
+      "path": "utils/permissions/pathValidation.ts",
+      "group": "utils",
+      "incoming_calls": 1,
+      "outgoing_calls": 4,
+      "self_calls": 7,
+      "total_cross_calls": 5
+    }
+  ],
+  "edges": [
+    {
+      "source": "components/Settings/Config.tsx",
+      "target": "utils/config.ts",
+      "weight": 7,
+      "examples": [
+        {
+          "from": "saveGlobalConfig()",
+          "to": "saveConfigWithLock()"
+        },
+        {
+          "from": "saveGlobalConfig()",
+          "to": "writeThroughGlobalConfigCache()"
+        },
+        {
+          "from": "saveGlobalConfig()",
+          "to": "getConfig()"
+        },
+        {
+          "from": "saveGlobalConfig()",
+          "to": "removeProjectHistory()"
+        },
+        {
+          "from": "saveGlobalConfig()",
+          "to": "saveConfig()"
+        },
+        {
+          "from": "saveGlobalConfig()",
+          "to": "getOrCreateUserID()"
+        }
+      ]
+    },
+    {
+      "source": "utils/permissions/pathValidation.ts",
+      "target": "tools/PowerShellTool/pathValidation.ts",
+      "weight": 4,
+      "examples": [
+        {
+          "from": "formatDirectoryList()",
+          "to": "checkPathConstraintsForStatement()"
+        },
+        {
+          "from": "expandTilde()",
+          "to": "isDangerousRemovalRawPath()"
+        },
+        {
+          "from": "expandTilde()",
+          "to": "checkDenyRuleForGuessedPath()"
+        },
+        {
+          "from": "validatePath()",
+          "to": "checkPathConstraintsForStatement()"
+        }
+      ]
+    },
+    {
+      "source": "services/policyLimits/index.ts",
+      "target": "services/remoteManagedSettings/index.ts",
+      "weight": 3,
+      "examples": [
+        {
+          "from": "sortKeysDeep()",
+          "to": "computeChecksumFromSettings()"
+        },
+        {
+          "from": "fetchWithRetry()",
+          "to": "fetchRemoteManagedSettings()"
+        },
+        {
+          "from": "fetchWithRetry()",
+          "to": "fetchAndLoadRemoteManagedSettings()"
+        }
+      ]
+    },
+    {
+      "source": "tools/TaskListTool/prompt.ts",
+      "target": "tools/BashTool/prompt.ts",
+      "weight": 3,
+      "examples": [
+        {
+          "from": "getPrompt()",
+          "to": "getBackgroundUsageNote()"
+        },
+        {
+          "from": "getPrompt()",
+          "to": "getMaxTimeoutMs()"
+        },
+        {
+          "from": "getPrompt()",
+          "to": "getDefaultTimeoutMs()"
+        }
+      ]
+    },
+    {
+      "source": "native-ts/color-diff/index.ts",
+      "target": "native-ts/yoga-layout/index.ts",
+      "weight": 2,
+      "examples": [
+        {
+          "from": "defaultStyle()",
+          "to": ".constructor()"
+        },
+        {
+          "from": "defaultStyle()",
+          "to": ".reset()"
+        }
+      ]
+    },
+    {
+      "source": "services/remoteManagedSettings/index.ts",
+      "target": "services/policyLimits/index.ts",
+      "weight": 2,
+      "examples": [
+        {
+          "from": "clearRemoteManagedSettingsCache()",
+          "to": "stopBackgroundPolling()"
+        },
+        {
+          "from": "loadRemoteManagedSettings()",
+          "to": "startBackgroundPolling()"
+        }
+      ]
+    },
+    {
+      "source": "services/settingsSync/index.ts",
+      "target": "services/teamMemorySync/index.ts",
+      "weight": 2,
+      "examples": [
+        {
+          "from": "uploadUserSettingsInBackground()",
+          "to": "isUsingOAuth()"
+        },
+        {
+          "from": "doDownloadUserSettings()",
+          "to": "isUsingOAuth()"
+        }
+      ]
+    },
+    {
+      "source": "tools/PowerShellTool/modeValidation.ts",
+      "target": "tools/BashTool/modeValidation.ts",
+      "weight": 2,
+      "examples": [
+        {
+          "from": "isAcceptEditsAllowedCmdlet()",
+          "to": "checkPermissionMode()"
+        },
+        {
+          "from": "isSymlinkCreatingCommand()",
+          "to": "checkPermissionMode()"
+        }
+      ]
+    },
+    {
+      "source": "tools/TaskListTool/prompt.ts",
+      "target": "tools/PowerShellTool/prompt.ts",
+      "weight": 2,
+      "examples": [
+        {
+          "from": "getPrompt()",
+          "to": "getSleepGuidance()"
+        },
+        {
+          "from": "getPrompt()",
+          "to": "getEditionSection()"
+        }
+      ]
+    },
+    {
+      "source": "services/MagicDocs/prompts.ts",
+      "target": "services/SessionMemory/prompts.ts",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "substituteVariables()",
+          "to": "buildSessionMemoryUpdatePrompt()"
+        }
+      ]
+    },
+    {
+      "source": "services/teamMemorySync/index.ts",
+      "target": "services/policyLimits/index.ts",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "getAuthHeaders()",
+          "to": "fetchPolicyLimits()"
+        }
+      ]
+    },
+    {
+      "source": "tools/BashTool/UI.tsx",
+      "target": "tools/FileReadTool/UI.tsx",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "renderToolUseMessage()",
+          "to": "getAgentOutputTaskId()"
+        }
+      ]
+    },
+    {
+      "source": "tools/BashTool/UI.tsx",
+      "target": "tools/FileWriteTool/UI.tsx",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "renderToolResultMessage()",
+          "to": "countLines()"
+        }
+      ]
+    },
+    {
+      "source": "tools/BashTool/UI.tsx",
+      "target": "tools/MCPTool/UI.tsx",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "renderToolResultMessage()",
+          "to": "trySlackSendCompact()"
+        }
+      ]
+    },
+    {
+      "source": "tools/BashTool/UI.tsx",
+      "target": "tools/TaskStopTool/UI.tsx",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "renderToolResultMessage()",
+          "to": "truncateCommand()"
+        }
+      ]
+    },
+    {
+      "source": "tools/BashTool/UI.tsx",
+      "target": "tools/WebSearchTool/UI.tsx",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "renderToolResultMessage()",
+          "to": "getSearchSummary()"
+        }
+      ]
+    },
+    {
+      "source": "tools/BashTool/pathValidation.ts",
+      "target": "tools/PowerShellTool/pathValidation.ts",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "checkPathConstraints()",
+          "to": "checkPathConstraintsForStatement()"
+        }
+      ]
+    },
+    {
+      "source": "tools/FileEditTool/prompt.ts",
+      "target": "tools/FileWriteTool/prompt.ts",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "getPreReadInstruction()",
+          "to": "getWriteToolDescription()"
+        }
+      ]
+    },
+    {
+      "source": "tools/PowerShellTool/pathValidation.ts",
+      "target": "utils/permissions/pathValidation.ts",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "checkDenyRuleForGuessedPath()",
+          "to": "validatePath()"
+        }
+      ]
+    },
+    {
+      "source": "tools/TaskListTool/prompt.ts",
+      "target": "tools/AgentTool/prompt.ts",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "getPrompt()",
+          "to": "shouldInjectAgentListInMessages()"
+        }
+      ]
+    },
+    {
+      "source": "tools/TaskListTool/prompt.ts",
+      "target": "tools/ToolSearchTool/prompt.ts",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "getPrompt()",
+          "to": "getToolLocationHint()"
+        }
+      ]
+    },
+    {
+      "source": "utils/config.ts",
+      "target": "components/Settings/Config.tsx",
+      "weight": 1,
+      "examples": [
+        {
+          "from": "wouldLoseAuthState()",
+          "to": "saveGlobalConfig()"
+        }
+      ]
+    }
+  ]
+}

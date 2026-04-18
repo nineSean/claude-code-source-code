@@ -1,0 +1,181 @@
+{
+  "nodes": [
+    {"id":"file:utils/slowOperations.ts","type":"file","name":"slowOperations.ts","source_file":"utils/slowOperations.ts"},
+    {"id":"symbol:utils/slowOperations.ts#slowLogging","type":"function","name":"slowLogging","source_file":"utils/slowOperations.ts"},
+    {"id":"symbol:utils/slowOperations.ts#jsonStringify","type":"function","name":"jsonStringify","source_file":"utils/slowOperations.ts"},
+    {"id":"symbol:utils/slowOperations.ts#jsonParse","type":"function","name":"jsonParse","source_file":"utils/slowOperations.ts"},
+    {"id":"symbol:utils/slowOperations.ts#clone","type":"function","name":"clone","source_file":"utils/slowOperations.ts"},
+
+    {"id":"file:utils/planModeV2.ts","type":"file","name":"planModeV2.ts","source_file":"utils/planModeV2.ts"},
+    {"id":"symbol:utils/planModeV2.ts#getPlanModeV2AgentCount","type":"function","name":"getPlanModeV2AgentCount","source_file":"utils/planModeV2.ts"},
+    {"id":"symbol:utils/planModeV2.ts#getPlanModeV2ExploreAgentCount","type":"function","name":"getPlanModeV2ExploreAgentCount","source_file":"utils/planModeV2.ts"},
+    {"id":"symbol:utils/planModeV2.ts#isPlanModeInterviewPhaseEnabled","type":"function","name":"isPlanModeInterviewPhaseEnabled","source_file":"utils/planModeV2.ts"},
+    {"id":"symbol:utils/planModeV2.ts#getPewterLedgerVariant","type":"function","name":"getPewterLedgerVariant","source_file":"utils/planModeV2.ts"},
+
+    {"id":"file:utils/markdownConfigLoader.ts","type":"file","name":"markdownConfigLoader.ts","source_file":"utils/markdownConfigLoader.ts"},
+    {"id":"symbol:utils/markdownConfigLoader.ts#extractDescriptionFromMarkdown","type":"function","name":"extractDescriptionFromMarkdown","source_file":"utils/markdownConfigLoader.ts"},
+    {"id":"symbol:utils/markdownConfigLoader.ts#parseAgentToolsFromFrontmatter","type":"function","name":"parseAgentToolsFromFrontmatter","source_file":"utils/markdownConfigLoader.ts"},
+    {"id":"symbol:utils/markdownConfigLoader.ts#parseSlashCommandToolsFromFrontmatter","type":"function","name":"parseSlashCommandToolsFromFrontmatter","source_file":"utils/markdownConfigLoader.ts"},
+    {"id":"symbol:utils/markdownConfigLoader.ts#getFileIdentity","type":"function","name":"getFileIdentity","source_file":"utils/markdownConfigLoader.ts"},
+
+    {"id":"file:utils/sessionActivity.ts","type":"file","name":"sessionActivity.ts","source_file":"utils/sessionActivity.ts"},
+    {"id":"symbol:utils/sessionActivity.ts#registerSessionActivityCallback","type":"function","name":"registerSessionActivityCallback","source_file":"utils/sessionActivity.ts"},
+    {"id":"symbol:utils/sessionActivity.ts#startSessionActivity","type":"function","name":"startSessionActivity","source_file":"utils/sessionActivity.ts"},
+    {"id":"symbol:utils/sessionActivity.ts#stopSessionActivity","type":"function","name":"stopSessionActivity","source_file":"utils/sessionActivity.ts"},
+
+    {"id":"file:utils/managedEnv.ts","type":"file","name":"managedEnv.ts","source_file":"utils/managedEnv.ts"},
+    {"id":"symbol:utils/managedEnv.ts#applySafeConfigEnvironmentVariables","type":"function","name":"applySafeConfigEnvironmentVariables","source_file":"utils/managedEnv.ts"},
+    {"id":"symbol:utils/managedEnv.ts#applyConfigEnvironmentVariables","type":"function","name":"applyConfigEnvironmentVariables","source_file":"utils/managedEnv.ts"},
+
+    {"id":"file:utils/sanitization.ts","type":"file","name":"sanitization.ts","source_file":"utils/sanitization.ts"},
+    {"id":"symbol:utils/sanitization.ts#partiallySanitizeUnicode","type":"function","name":"partiallySanitizeUnicode","source_file":"utils/sanitization.ts"},
+    {"id":"symbol:utils/sanitization.ts#recursivelySanitizeUnicode","type":"function","name":"recursivelySanitizeUnicode","source_file":"utils/sanitization.ts"},
+
+    {"id":"file:utils/teleport.tsx","type":"file","name":"teleport.tsx","source_file":"utils/teleport.tsx"},
+    {"id":"symbol:utils/teleport.tsx#generateTitleAndBranch","type":"function","name":"generateTitleAndBranch","source_file":"utils/teleport.tsx"},
+    {"id":"symbol:utils/teleport.tsx#createTeleportResumeSystemMessage","type":"function","name":"createTeleportResumeSystemMessage","source_file":"utils/teleport.tsx"},
+    {"id":"symbol:utils/teleport.tsx#createTeleportResumeUserMessage","type":"function","name":"createTeleportResumeUserMessage","source_file":"utils/teleport.tsx"},
+    {"id":"symbol:utils/teleport.tsx#validateGitState","type":"function","name":"validateGitState","source_file":"utils/teleport.tsx"},
+
+    {"id":"file:utils/sliceAnsi.ts","type":"file","name":"sliceAnsi.ts","source_file":"utils/sliceAnsi.ts"},
+    {"id":"symbol:utils/sliceAnsi.ts#sliceAnsi","type":"function","name":"sliceAnsi","source_file":"utils/sliceAnsi.ts"},
+
+    {"id":"file:utils/Cursor.ts","type":"file","name":"Cursor.ts","source_file":"utils/Cursor.ts"},
+    {"id":"symbol:utils/Cursor.ts#Cursor","type":"class","name":"Cursor","source_file":"utils/Cursor.ts"},
+    {"id":"symbol:utils/Cursor.ts#pushToKillRing","type":"function","name":"pushToKillRing","source_file":"utils/Cursor.ts"},
+    {"id":"symbol:utils/Cursor.ts#recordYank","type":"function","name":"recordYank","source_file":"utils/Cursor.ts"},
+
+    {"id":"file:utils/contextAnalysis.ts","type":"file","name":"contextAnalysis.ts","source_file":"utils/contextAnalysis.ts"},
+    {"id":"symbol:utils/contextAnalysis.ts#analyzeContext","type":"function","name":"analyzeContext","source_file":"utils/contextAnalysis.ts"},
+    {"id":"symbol:utils/contextAnalysis.ts#tokenStatsToStatsigMetrics","type":"function","name":"tokenStatsToStatsigMetrics","source_file":"utils/contextAnalysis.ts"},
+
+    {"id":"file:utils/jsonRead.ts","type":"file","name":"jsonRead.ts","source_file":"utils/jsonRead.ts"},
+    {"id":"symbol:utils/jsonRead.ts#stripBOM","type":"function","name":"stripBOM","source_file":"utils/jsonRead.ts"},
+
+    {"id":"file:utils/bundledMode.ts","type":"file","name":"bundledMode.ts","source_file":"utils/bundledMode.ts"},
+    {"id":"symbol:utils/bundledMode.ts#isRunningWithBun","type":"function","name":"isRunningWithBun","source_file":"utils/bundledMode.ts"},
+    {"id":"symbol:utils/bundledMode.ts#isInBundledMode","type":"function","name":"isInBundledMode","source_file":"utils/bundledMode.ts"},
+
+    {"id":"file:utils/uuid.ts","type":"file","name":"uuid.ts","source_file":"utils/uuid.ts"},
+    {"id":"symbol:utils/uuid.ts#validateUuid","type":"function","name":"validateUuid","source_file":"utils/uuid.ts"},
+    {"id":"symbol:utils/uuid.ts#createAgentId","type":"function","name":"createAgentId","source_file":"utils/uuid.ts"},
+
+    {"id":"file:utils/semanticNumber.ts","type":"file","name":"semanticNumber.ts","source_file":"utils/semanticNumber.ts"},
+    {"id":"symbol:utils/semanticNumber.ts#semanticNumber","type":"function","name":"semanticNumber","source_file":"utils/semanticNumber.ts"},
+
+    {"id":"file:utils/cronTasksLock.ts","type":"file","name":"cronTasksLock.ts","source_file":"utils/cronTasksLock.ts"},
+    {"id":"symbol:utils/cronTasksLock.ts#tryAcquireSchedulerLock","type":"function","name":"tryAcquireSchedulerLock","source_file":"utils/cronTasksLock.ts"},
+    {"id":"symbol:utils/cronTasksLock.ts#releaseSchedulerLock","type":"function","name":"releaseSchedulerLock","source_file":"utils/cronTasksLock.ts"},
+
+    {"id":"file:utils/pdfUtils.ts","type":"file","name":"pdfUtils.ts","source_file":"utils/pdfUtils.ts"},
+    {"id":"symbol:utils/pdfUtils.ts#parsePDFPageRange","type":"function","name":"parsePDFPageRange","source_file":"utils/pdfUtils.ts"},
+    {"id":"symbol:utils/pdfUtils.ts#isPDFSupported","type":"function","name":"isPDFSupported","source_file":"utils/pdfUtils.ts"},
+    {"id":"symbol:utils/pdfUtils.ts#isPDFExtension","type":"function","name":"isPDFExtension","source_file":"utils/pdfUtils.ts"},
+
+    {"id":"file:utils/queryContext.ts","type":"file","name":"queryContext.ts","source_file":"utils/queryContext.ts"},
+    {"id":"symbol:utils/queryContext.ts#fetchSystemPromptParts","type":"function","name":"fetchSystemPromptParts","source_file":"utils/queryContext.ts"},
+    {"id":"symbol:utils/queryContext.ts#buildSideQuestionFallbackParams","type":"function","name":"buildSideQuestionFallbackParams","source_file":"utils/queryContext.ts"},
+
+    {"id":"file:utils/path.ts","type":"file","name":"path.ts","source_file":"utils/path.ts"},
+    {"id":"symbol:utils/path.ts#expandPath","type":"function","name":"expandPath","source_file":"utils/path.ts"},
+    {"id":"symbol:utils/path.ts#toRelativePath","type":"function","name":"toRelativePath","source_file":"utils/path.ts"},
+    {"id":"symbol:utils/path.ts#getDirectoryForPath","type":"function","name":"getDirectoryForPath","source_file":"utils/path.ts"},
+    {"id":"symbol:utils/path.ts#containsPathTraversal","type":"function","name":"containsPathTraversal","source_file":"utils/path.ts"},
+    {"id":"symbol:utils/path.ts#normalizePathForConfigKey","type":"function","name":"normalizePathForConfigKey","source_file":"utils/path.ts"},
+
+    {"id":"file:utils/json.ts","type":"file","name":"json.ts","source_file":"utils/json.ts"},
+    {"id":"symbol:utils/json.ts#safeParseJSON","type":"function","name":"safeParseJSON","source_file":"utils/json.ts"},
+    {"id":"symbol:utils/json.ts#safeParseJSONC","type":"function","name":"safeParseJSONC","source_file":"utils/json.ts"},
+    {"id":"symbol:utils/json.ts#parseJSONL","type":"function","name":"parseJSONL","source_file":"utils/json.ts"},
+    {"id":"symbol:utils/json.ts#readJSONLFile","type":"function","name":"readJSONLFile","source_file":"utils/json.ts"},
+    {"id":"symbol:utils/json.ts#addItemToJSONCArray","type":"function","name":"addItemToJSONCArray","source_file":"utils/json.ts"},
+
+    {"id":"file:utils/extraUsage.ts","type":"file","name":"extraUsage.ts","source_file":"utils/extraUsage.ts"},
+    {"id":"symbol:utils/extraUsage.ts#isBilledAsExtraUsage","type":"function","name":"isBilledAsExtraUsage","source_file":"utils/extraUsage.ts"},
+
+    {"id":"file:utils/listSessionsImpl.ts","type":"file","name":"listSessionsImpl.ts","source_file":"utils/listSessionsImpl.ts"},
+    {"id":"symbol:utils/listSessionsImpl.ts#parseSessionInfoFromLite","type":"function","name":"parseSessionInfoFromLite","source_file":"utils/listSessionsImpl.ts"},
+    {"id":"symbol:utils/listSessionsImpl.ts#listCandidates","type":"function","name":"listCandidates","source_file":"utils/listSessionsImpl.ts"},
+    {"id":"symbol:utils/listSessionsImpl.ts#listSessionsImpl","type":"function","name":"listSessionsImpl","source_file":"utils/listSessionsImpl.ts"}
+  ],
+  "edges": [
+    {"source":"symbol:utils/slowOperations.ts#jsonStringify","target":"symbol:utils/slowOperations.ts#slowLogging","relation":"uses","semantics":"EXTRACTED","confidence_score":0.99,"source_file":"utils/slowOperations.ts"},
+    {"source":"symbol:utils/slowOperations.ts#jsonParse","target":"symbol:utils/slowOperations.ts#slowLogging","relation":"uses","semantics":"EXTRACTED","confidence_score":0.99,"source_file":"utils/slowOperations.ts"},
+    {"source":"symbol:utils/slowOperations.ts#clone","target":"symbol:utils/slowOperations.ts#slowLogging","relation":"uses","semantics":"EXTRACTED","confidence_score":0.99,"source_file":"utils/slowOperations.ts"},
+    {"source":"symbol:utils/slowOperations.ts#slowLogging","target":"symbol:utils/slowOperations.ts#jsonStringify","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.77,"source_file":"utils/slowOperations.ts"},
+
+    {"source":"symbol:utils/planModeV2.ts#getPlanModeV2AgentCount","target":"symbol:utils/planModeV2.ts#isPlanModeInterviewPhaseEnabled","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.55,"source_file":"utils/planModeV2.ts"},
+    {"source":"symbol:utils/planModeV2.ts#isPlanModeInterviewPhaseEnabled","target":"symbol:utils/planModeV2.ts#getPewterLedgerVariant","relation":"semantically_similar_to","semantics":"INFERRED","confidence_score":0.47,"source_file":"utils/planModeV2.ts"},
+    {"source":"symbol:utils/planModeV2.ts#getPlanModeV2AgentCount","target":"symbol:utils/planModeV2.ts#getPlanModeV2ExploreAgentCount","relation":"shares_data_with","semantics":"EXTRACTED","confidence_score":0.62,"source_file":"utils/planModeV2.ts"},
+
+    {"source":"symbol:utils/markdownConfigLoader.ts#parseAgentToolsFromFrontmatter","target":"symbol:utils/markdownConfigLoader.ts#parseSlashCommandToolsFromFrontmatter","relation":"semantically_similar_to","semantics":"EXTRACTED","confidence_score":0.94,"source_file":"utils/markdownConfigLoader.ts"},
+    {"source":"symbol:utils/markdownConfigLoader.ts#extractDescriptionFromMarkdown","target":"symbol:utils/markdownConfigLoader.ts#parseAgentToolsFromFrontmatter","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.51,"source_file":"utils/markdownConfigLoader.ts"},
+
+    {"source":"symbol:utils/sessionActivity.ts#startSessionActivity","target":"symbol:utils/sessionActivity.ts#stopSessionActivity","relation":"shares_data_with","semantics":"EXTRACTED","confidence_score":0.98,"source_file":"utils/sessionActivity.ts"},
+    {"source":"symbol:utils/sessionActivity.ts#registerSessionActivityCallback","target":"symbol:utils/sessionActivity.ts#startSessionActivity","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.88,"source_file":"utils/sessionActivity.ts"},
+
+    {"source":"symbol:utils/managedEnv.ts#applySafeConfigEnvironmentVariables","target":"symbol:utils/managedEnv.ts#applyConfigEnvironmentVariables","relation":"semantically_similar_to","semantics":"EXTRACTED","confidence_score":0.9,"source_file":"utils/managedEnv.ts"},
+    {"source":"symbol:utils/managedEnv.ts#applySafeConfigEnvironmentVariables","target":"symbol:utils/managedEnv.ts#applyConfigEnvironmentVariables","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.86,"source_file":"utils/managedEnv.ts"},
+
+    {"source":"symbol:utils/sanitization.ts#recursivelySanitizeUnicode","target":"symbol:utils/sanitization.ts#partiallySanitizeUnicode","relation":"uses","semantics":"EXTRACTED","confidence_score":0.97,"source_file":"utils/sanitization.ts"},
+
+    {"source":"symbol:utils/teleport.tsx#generateTitleAndBranch","target":"symbol:utils/teleport.tsx#createTeleportResumeSystemMessage","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.42,"source_file":"utils/teleport.tsx"},
+    {"source":"symbol:utils/teleport.tsx#createTeleportResumeSystemMessage","target":"symbol:utils/teleport.tsx#createTeleportResumeUserMessage","relation":"shares_data_with","semantics":"EXTRACTED","confidence_score":0.83,"source_file":"utils/teleport.tsx"},
+    {"source":"symbol:utils/teleport.tsx#validateGitState","target":"symbol:utils/teleport.tsx#generateTitleAndBranch","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.36,"source_file":"utils/teleport.tsx"},
+
+    {"source":"symbol:utils/sliceAnsi.ts#sliceAnsi","target":"file:utils/Cursor.ts","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.31,"source_file":"utils/sliceAnsi.ts"},
+    {"source":"symbol:utils/Cursor.ts#Cursor","target":"symbol:utils/Cursor.ts#pushToKillRing","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.59,"source_file":"utils/Cursor.ts"},
+    {"source":"symbol:utils/Cursor.ts#pushToKillRing","target":"symbol:utils/Cursor.ts#recordYank","relation":"shares_data_with","semantics":"EXTRACTED","confidence_score":0.9,"source_file":"utils/Cursor.ts"},
+
+    {"source":"symbol:utils/contextAnalysis.ts#analyzeContext","target":"symbol:utils/contextAnalysis.ts#tokenStatsToStatsigMetrics","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.95,"source_file":"utils/contextAnalysis.ts"},
+    {"source":"symbol:utils/contextAnalysis.ts#analyzeContext","target":"symbol:utils/slowOperations.ts#jsonStringify","relation":"uses","semantics":"EXTRACTED","confidence_score":0.99,"source_file":"utils/contextAnalysis.ts"},
+
+    {"source":"symbol:utils/jsonRead.ts#stripBOM","target":"symbol:utils/json.ts#safeParseJSON","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.96,"source_file":"utils/json.ts"},
+    {"source":"symbol:utils/jsonRead.ts#stripBOM","target":"symbol:utils/json.ts#safeParseJSONC","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.96,"source_file":"utils/json.ts"},
+    {"source":"symbol:utils/json.ts#safeParseJSON","target":"symbol:utils/json.ts#safeParseJSONC","relation":"conceptually_related_to","semantics":"EXTRACTED","confidence_score":0.88,"source_file":"utils/json.ts"},
+    {"source":"symbol:utils/json.ts#parseJSONL","target":"symbol:utils/json.ts#readJSONLFile","relation":"shares_data_with","semantics":"EXTRACTED","confidence_score":0.97,"source_file":"utils/json.ts"},
+    {"source":"symbol:utils/json.ts#addItemToJSONCArray","target":"symbol:utils/json.ts#safeParseJSONC","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.41,"source_file":"utils/json.ts"},
+
+    {"source":"symbol:utils/bundledMode.ts#isRunningWithBun","target":"symbol:utils/bundledMode.ts#isInBundledMode","relation":"semantically_similar_to","semantics":"EXTRACTED","confidence_score":0.98,"source_file":"utils/bundledMode.ts"},
+
+    {"source":"symbol:utils/uuid.ts#validateUuid","target":"symbol:utils/uuid.ts#createAgentId","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.39,"source_file":"utils/uuid.ts"},
+
+    {"source":"symbol:utils/cronTasksLock.ts#tryAcquireSchedulerLock","target":"symbol:utils/cronTasksLock.ts#releaseSchedulerLock","relation":"shares_data_with","semantics":"EXTRACTED","confidence_score":0.98,"source_file":"utils/cronTasksLock.ts"},
+    {"source":"symbol:utils/cronTasksLock.ts#tryAcquireSchedulerLock","target":"symbol:utils/json.ts#safeParseJSON","relation":"uses","semantics":"EXTRACTED","confidence_score":0.99,"source_file":"utils/cronTasksLock.ts"},
+
+    {"source":"symbol:utils/pdfUtils.ts#parsePDFPageRange","target":"symbol:utils/pdfUtils.ts#isPDFExtension","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.72,"source_file":"utils/pdfUtils.ts"},
+    {"source":"symbol:utils/pdfUtils.ts#isPDFSupported","target":"symbol:utils/pdfUtils.ts#isPDFExtension","relation":"semantically_similar_to","semantics":"INFERRED","confidence_score":0.36,"source_file":"utils/pdfUtils.ts"},
+
+    {"source":"symbol:utils/queryContext.ts#fetchSystemPromptParts","target":"symbol:utils/queryContext.ts#buildSideQuestionFallbackParams","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.92,"source_file":"utils/queryContext.ts"},
+    {"source":"symbol:utils/queryContext.ts#buildSideQuestionFallbackParams","target":"symbol:utils/queryContext.ts#fetchSystemPromptParts","relation":"uses","semantics":"EXTRACTED","confidence_score":0.99,"source_file":"utils/queryContext.ts"},
+
+    {"source":"symbol:utils/path.ts#expandPath","target":"symbol:utils/path.ts#getDirectoryForPath","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.93,"source_file":"utils/path.ts"},
+    {"source":"symbol:utils/path.ts#toRelativePath","target":"symbol:utils/path.ts#normalizePathForConfigKey","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.58,"source_file":"utils/path.ts"},
+    {"source":"symbol:utils/path.ts#containsPathTraversal","target":"symbol:utils/path.ts#expandPath","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.48,"source_file":"utils/path.ts"},
+
+    {"source":"symbol:utils/extraUsage.ts#isBilledAsExtraUsage","target":"symbol:utils/planModeV2.ts#getPewterLedgerVariant","relation":"conceptually_related_to","semantics":"INFERRED","confidence_score":0.22,"source_file":"utils/extraUsage.ts"},
+
+    {"source":"symbol:utils/listSessionsImpl.ts#parseSessionInfoFromLite","target":"symbol:utils/listSessionsImpl.ts#listSessionsImpl","relation":"rationale_for","semantics":"EXTRACTED","confidence_score":0.98,"source_file":"utils/listSessionsImpl.ts"},
+    {"source":"symbol:utils/listSessionsImpl.ts#listCandidates","target":"symbol:utils/listSessionsImpl.ts#listSessionsImpl","relation":"shares_data_with","semantics":"EXTRACTED","confidence_score":0.95,"source_file":"utils/listSessionsImpl.ts"}
+  ],
+  "hyperedges": [
+    {
+      "id":"hyper:utils/json-parse-layer",
+      "nodes":["symbol:utils/jsonRead.ts#stripBOM","symbol:utils/json.ts#safeParseJSON","symbol:utils/json.ts#safeParseJSONC","symbol:utils/json.ts#parseJSONL","symbol:utils/json.ts#readJSONLFile","symbol:utils/json.ts#addItemToJSONCArray"],
+      "relation":"shares_data_with",
+      "semantics":"EXTRACTED",
+      "confidence_score":0.9,
+      "source_file":"utils/json.ts"
+    },
+    {
+      "id":"hyper:utils/session-flow",
+      "nodes":["symbol:utils/sessionActivity.ts#registerSessionActivityCallback","symbol:utils/sessionActivity.ts#startSessionActivity","symbol:utils/sessionActivity.ts#stopSessionActivity","symbol:utils/cronTasksLock.ts#tryAcquireSchedulerLock","symbol:utils/cronTasksLock.ts#releaseSchedulerLock","symbol:utils/listSessionsImpl.ts#listSessionsImpl"],
+      "relation":"conceptually_related_to",
+      "semantics":"INFERRED",
+      "confidence_score":0.43,
+      "source_file":"utils/sessionActivity.ts"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

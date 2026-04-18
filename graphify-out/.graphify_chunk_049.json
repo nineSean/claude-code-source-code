@@ -1,0 +1,23 @@
+{"nodes":[
+{"id":"commands/install-github-app/install-github-app.tsx","type":"module","name":"install-github-app UI","source_file":"commands/install-github-app/install-github-app.tsx"},
+{"id":"commands/install-github-app/install-github-app.tsx#InstallGitHubApp","type":"function","name":"InstallGitHubApp","source_file":"commands/install-github-app/install-github-app.tsx"},
+{"id":"commands/install-github-app/setupGitHubActions.ts","type":"module","name":"setup github actions","source_file":"commands/install-github-app/setupGitHubActions.ts"},
+{"id":"components/agents/validateAgent.ts","type":"module","name":"agent validation","source_file":"components/agents/validateAgent.ts"},
+{"id":"components/agents/validateAgent.ts#validateAgent","type":"function","name":"validateAgent","source_file":"components/agents/validateAgent.ts"},
+{"id":"components/agents/agentFileUtils.ts","type":"module","name":"agent file utilities","source_file":"components/agents/agentFileUtils.ts"},
+{"id":"components/agents/agentFileUtils.ts#saveAgentToFile","type":"function","name":"saveAgentToFile","source_file":"components/agents/agentFileUtils.ts"},
+{"id":"components/agents/agentFileUtils.ts#updateAgentFile","type":"function","name":"updateAgentFile","source_file":"components/agents/agentFileUtils.ts"},
+{"id":"components/agents/utils.ts","type":"module","name":"agent display utilities","source_file":"components/agents/utils.ts"},
+{"id":"components/agents/utils.ts#getAgentSourceDisplayName","type":"function","name":"getAgentSourceDisplayName","source_file":"components/agents/utils.ts"},
+{"id":"components/agents/types.ts","type":"module","name":"agent state types","source_file":"components/agents/types.ts"},
+{"id":"components/agents/types.ts#ModeState","type":"type","name":"ModeState","source_file":"components/agents/types.ts"},
+{"id":"components/agents/AgentEditor.tsx","type":"module","name":"agent editor","source_file":"components/agents/AgentEditor.tsx"}
+],"edges":[
+{"source":"commands/install-github-app/install-github-app.tsx#InstallGitHubApp","target":"commands/install-github-app/setupGitHubActions.ts","relation":"shares_data_with","confidence_score":0.98,"extraction_type":"EXTRACTED","source_file":"commands/install-github-app/install-github-app.tsx"},
+{"source":"commands/install-github-app/install-github-app.tsx#InstallGitHubApp","target":"commands/install-github-app/install-github-app.tsx","relation":"rationale_for","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"commands/install-github-app/install-github-app.tsx"},
+{"source":"components/agents/validateAgent.ts#validateAgent","target":"components/agents/utils.ts#getAgentSourceDisplayName","relation":"shares_data_with","confidence_score":0.98,"extraction_type":"EXTRACTED","source_file":"components/agents/validateAgent.ts"},
+{"source":"components/agents/validateAgent.ts#validateAgent","target":"components/agents/types.ts#ModeState","relation":"conceptually_related_to","confidence_score":0.52,"extraction_type":"AMBIGUOUS","source_file":"components/agents/validateAgent.ts"},
+{"source":"components/agents/agentFileUtils.ts#saveAgentToFile","target":"components/agents/agentFileUtils.ts#updateAgentFile","relation":"semantically_similar_to","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"components/agents/agentFileUtils.ts"},
+{"source":"components/agents/agentFileUtils.ts#saveAgentToFile","target":"components/agents/agentFileUtils.ts","relation":"rationale_for","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"components/agents/agentFileUtils.ts"},
+{"source":"components/agents/agentFileUtils.ts#updateAgentFile","target":"components/agents/agentFileUtils.ts","relation":"rationale_for","confidence_score":0.97,"extraction_type":"EXTRACTED","source_file":"components/agents/agentFileUtils.ts"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}

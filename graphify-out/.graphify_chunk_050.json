@@ -1,0 +1,22 @@
+{"nodes":[
+{"id":"components/agents/AgentsList.tsx","type":"module","name":"agents list","source_file":"components/agents/AgentsList.tsx"},
+{"id":"components/agents/ColorPicker.tsx","type":"module","name":"color picker","source_file":"components/agents/ColorPicker.tsx"},
+{"id":"utils/swarm/leaderPermissionBridge.ts","type":"module","name":"leader permission bridge","source_file":"utils/swarm/leaderPermissionBridge.ts"},
+{"id":"utils/swarm/spawnUtils.ts","type":"module","name":"spawn utils","source_file":"utils/swarm/spawnUtils.ts"},
+{"id":"utils/swarm/teamHelpers.ts","type":"module","name":"team helpers","source_file":"utils/swarm/teamHelpers.ts"},
+{"id":"utils/swarm/teamHelpers.ts#readTeamFile","type":"function","name":"readTeamFile","source_file":"utils/swarm/teamHelpers.ts"},
+{"id":"utils/swarm/teamHelpers.ts#writeTeamFileAsync","type":"function","name":"writeTeamFileAsync","source_file":"utils/swarm/teamHelpers.ts"},
+{"id":"utils/swarm/teammateModel.ts","type":"module","name":"teammate model","source_file":"utils/swarm/teammateModel.ts"},
+{"id":"utils/swarm/teammateModel.ts#getHardcodedTeammateModelFallback","type":"function","name":"getHardcodedTeammateModelFallback","source_file":"utils/swarm/teammateModel.ts"},
+{"id":"utils/swarm/spawnInProcess.ts","type":"module","name":"spawn in process","source_file":"utils/swarm/spawnInProcess.ts"},
+{"id":"utils/swarm/teammateInit.ts","type":"module","name":"teammate init","source_file":"utils/swarm/teammateInit.ts"},
+{"id":"utils/swarm/constants.ts","type":"module","name":"swarm constants","source_file":"utils/swarm/constants.ts"},
+{"id":"components/Spinner/TeammateSpinnerTree.tsx","type":"module","name":"teammate spinner tree","source_file":"components/Spinner/TeammateSpinnerTree.tsx"},
+{"id":"components/Spinner/SpinnerAnimationRow.tsx","type":"module","name":"spinner animation row","source_file":"components/Spinner/SpinnerAnimationRow.tsx"}
+],"edges":[
+{"source":"utils/swarm/teamHelpers.ts#readTeamFile","target":"utils/swarm/teamHelpers.ts#writeTeamFileAsync","relation":"shares_data_with","confidence_score":0.99,"extraction_type":"EXTRACTED","source_file":"utils/swarm/teamHelpers.ts"},
+{"source":"utils/swarm/teamHelpers.ts#readTeamFile","target":"utils/swarm/teamHelpers.ts","relation":"rationale_for","confidence_score":0.95,"extraction_type":"EXTRACTED","source_file":"utils/swarm/teamHelpers.ts"},
+{"source":"utils/swarm/teamHelpers.ts#writeTeamFileAsync","target":"utils/swarm/teamHelpers.ts#readTeamFile","relation":"conceptually_related_to","confidence_score":0.4,"extraction_type":"AMBIGUOUS","source_file":"utils/swarm/teamHelpers.ts"},
+{"source":"utils/swarm/teammateModel.ts#getHardcodedTeammateModelFallback","target":"utils/swarm/teammateModel.ts","relation":"rationale_for","confidence_score":0.98,"extraction_type":"EXTRACTED","source_file":"utils/swarm/teammateModel.ts"},
+{"source":"components/Spinner/TeammateSpinnerTree.tsx","target":"components/Spinner/SpinnerAnimationRow.tsx","relation":"conceptually_related_to","confidence_score":0.9,"extraction_type":"INFERRED","source_file":"components/Spinner/TeammateSpinnerTree.tsx"}
+],"hyperedges":[],"input_tokens":0,"output_tokens":0}
