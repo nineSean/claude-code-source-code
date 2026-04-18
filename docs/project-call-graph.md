@@ -1415,7 +1415,7 @@ flowchart TD
 
 在 `query.ts` 里，模型调用最终会走到：
 
-- [`services/api/claude.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/services/api/claude.ts:752)
+- [`services/api/claude.ts`](../services/api/claude.ts:752)
   - `queryModelWithStreaming(...)`
 ¡
 它本身只是一个薄封装：
@@ -1704,7 +1704,7 @@ flowchart TD
 
 权限模式不是到了工具调用时才临时决定的，而是在启动期就初始化了。
 
-关键入口在 [`main.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/main.tsx:1392) 到 [`main.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/main.tsx:1778) 这一段。
+关键入口在 [`main.tsx`](../main.tsx:1392) 到 [`main.tsx`](../main.tsx:1778) 这一段。
 
 主链是：
 
@@ -1728,7 +1728,7 @@ initialPermissionModeFromCLI(...)
 
 REPL 里真正传给 `query()` 和 `toolExecution.ts` 的 `canUseTool`，来自：
 
-- [`hooks/useCanUseTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/hooks/useCanUseTool.tsx)
+- [`hooks/useCanUseTool.tsx`](../hooks/useCanUseTool.tsx)
 
 它相当于权限系统的“前端控制器”。
 
@@ -1757,7 +1757,7 @@ useCanUseTool(...)
 
 真正的策略判断核心在：
 
-- [`utils/permissions/permissions.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/permissions.ts)
+- [`utils/permissions/permissions.ts`](../utils/permissions/permissions.ts)
 
 在你这次关心的链路里，它最重要的逻辑是：
 
@@ -1806,7 +1806,7 @@ formatActionForClassifier(tool.name, input)
 
 ### 19.6 `runToolUse()` 是怎么串权限和工具执行的
 
-在 [`services/tools/toolExecution.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/services/tools/toolExecution.ts) 里，权限和工具执行的顺序大致是：
+在 [`services/tools/toolExecution.ts`](../services/tools/toolExecution.ts) 里，权限和工具执行的顺序大致是：
 
 ```text
 runToolUse(...)
@@ -1845,7 +1845,7 @@ runToolUse(...)
 
 ### 19.8 `BashTool` 自身的权限与只读判定
 
-[`tools/BashTool/BashTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/BashTool.tsx:420) 里定义了 BashTool 的几个关键点：
+[`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx:420) 里定义了 BashTool 的几个关键点：
 
 - `isConcurrencySafe(input)`
   - 依赖 `isReadOnly(input)`
@@ -1864,7 +1864,7 @@ runToolUse(...)
 
 真正的 Bash 专属权限逻辑在：
 
-- [`tools/BashTool/bashPermissions.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/bashPermissions.ts)
+- [`tools/BashTool/bashPermissions.ts`](../tools/BashTool/bashPermissions.ts)
 
 它负责：
 
@@ -1885,7 +1885,7 @@ runToolUse(...)
 
 权限通过后，才真正进入：
 
-- [`tools/BashTool/BashTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/BashTool.tsx:624)
+- [`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx:624)
 
 核心链路：
 
@@ -1971,7 +1971,7 @@ runToolUse()
 
 入口仍然在：
 
-- [`utils/permissions/permissions.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/permissions.ts)
+- [`utils/permissions/permissions.ts`](../utils/permissions/permissions.ts)
 
 当 `hasPermissionsToUseTool(...)` 进入 auto mode，且：
 
@@ -1981,7 +1981,7 @@ runToolUse()
 
 就会调用：
 
-- [`utils/permissions/yoloClassifier.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/yoloClassifier.ts)
+- [`utils/permissions/yoloClassifier.ts`](../utils/permissions/yoloClassifier.ts)
 
 核心主链如下：
 
@@ -2191,7 +2191,7 @@ auto mode 无法直接判定时
 
 入口在：
 
-- [`tools/BashTool/BashTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/BashTool.tsx)
+- [`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx)
 
 从 `BashTool.call(...)` 往下的主链如下：
 
@@ -2295,7 +2295,7 @@ exec(command, abortController.signal, "bash", {
 
 后台任务的核心在：
 
-- [`tasks/LocalShellTask/LocalShellTask.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tasks/LocalShellTask/LocalShellTask.tsx)
+- [`tasks/LocalShellTask/LocalShellTask.tsx`](../tasks/LocalShellTask/LocalShellTask.tsx)
 
 关键入口有：
 
@@ -2446,9 +2446,9 @@ query
 
 如果还要继续深挖，下一轮最值得继续拆的两个文件会是：
 
-- [`utils/permissions/yoloClassifier.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/yoloClassifier.ts)
+- [`utils/permissions/yoloClassifier.ts`](../utils/permissions/yoloClassifier.ts)
   - 重点拆 prompt 组装、XML response 解析、telemetry 字段
-- [`tasks/LocalShellTask/LocalShellTask.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tasks/LocalShellTask/LocalShellTask.tsx)
+- [`tasks/LocalShellTask/LocalShellTask.tsx`](../tasks/LocalShellTask/LocalShellTask.tsx)
   - 重点拆任务表、watchdog、notification payload 和状态迁移
 
 ## 24. 补漏一：slash command 真正落地执行链
@@ -2464,8 +2464,8 @@ REPL
 但真正“slash command 到底怎么分发、哪些分支会继续 query、哪些分支直接在本地结束”，之前还没有拆完整。  
 这一层主要在：
 
-- [`utils/processUserInput/processSlashCommand.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/processUserInput/processSlashCommand.tsx)
-- [`screens/REPL.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/screens/REPL.tsx)
+- [`utils/processUserInput/processSlashCommand.tsx`](../utils/processUserInput/processSlashCommand.tsx)
+- [`screens/REPL.tsx`](../screens/REPL.tsx)
 
 主链可以细化成：
 
@@ -2646,7 +2646,7 @@ local slash command
 - `shouldQuery`
 - 可选 `allowedTools / model / effort / nextInput / submitNextInput`
 
-然后到 [`screens/REPL.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/screens/REPL.tsx) 的 `onQueryImpl(...)` 时：
+然后到 [`screens/REPL.tsx`](../screens/REPL.tsx) 的 `onQueryImpl(...)` 时：
 
 1. 先把 slash-command-scoped `allowedTools` 写入 store
 2. 再看 `shouldQuery`
@@ -2714,7 +2714,7 @@ slash command 系统不是简单路由，
 
 入口仍然是：
 
-- [`query.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/query.ts)
+- [`query.ts`](../query.ts)
 
 这里最值得补的主链如下：
 
@@ -2915,3 +2915,403 @@ queryLoop 不是单纯的 LLM 调用循环，
 - post-compact attachments / hooks / session memory
 
 彻底闭成一张完整子图。
+
+## 27. `tasks/LocalShellTask/LocalShellTask.tsx` 深入调用链
+
+前面的文档已经提到：
+
+- `runShellCommand(...)` 会把长命令接到 `LocalShellTask`
+- `LocalShellTask` 负责后台任务、watchdog、notification、cleanup
+
+但那一层更多还是职责概览。  
+如果继续往文件内部拆，这个模块本质上是在维护一个“本地 shell 任务状态机”。
+
+对应文件：
+
+- [`tasks/LocalShellTask/LocalShellTask.tsx`](../tasks/LocalShellTask/LocalShellTask.tsx)
+
+把这条链压成总图，大致是：
+
+```text
+runShellCommand(...)
+-> registerForeground(...) 或 spawnShellTask(...)
+-> registerTask(taskState)
+-> 任务运行中写 TaskOutput
+-> backgroundTask(...) / backgroundExistingForegroundTask(...)
+-> startStallWatchdog(...)
+-> shellCommand.result.then(...)
+-> flushAndCleanup(shellCommand)
+-> updateTaskState(...)
+-> enqueueShellNotification(...)
+-> evictTaskOutput(taskId)
+```
+
+### 27.1 这个文件真正维护的是 `AppState.tasks` 里的 shell 任务状态
+
+无论前台还是后台，`LocalShellTask` 都会把任务实体注册进：
+
+- `AppState.tasks`
+
+状态对象大致包含：
+
+- `taskId`
+- `type: 'local_bash'`
+- `status`
+- `command`
+- `description`
+- `toolUseId`
+- `shellCommand`
+- `unregisterCleanup`
+- `isBackgrounded`
+- `lastReportedTotalLines`
+- `agentId`
+- `kind`
+
+所以这个模块不是“命令执行器”，而是：
+
+- shell 任务在全局状态树里的注册与迁移中心
+
+### 27.2 `spawnShellTask(...)`：一开始就按后台任务托管
+
+这条链对应“显式后台化”或“直接后台 spawn”的路径：
+
+```text
+spawnShellTask(input, context)
+-> 取 shellCommand.taskOutput.taskId 作为 taskId
+-> registerCleanup(...)
+-> 构造 LocalShellTaskState
+   - status: 'running'
+   - isBackgrounded: true
+   - shellCommand 挂上去
+-> registerTask(taskState, setAppState)
+-> shellCommand.background(taskId)
+-> startStallWatchdog(...)
+-> shellCommand.result.then(...)
+```
+
+这里有两个很关键的设计点：
+
+1. `taskId` 直接复用 `taskOutput.taskId`
+   - 这样磁盘输出和任务表天然对齐
+2. 一开始就 `isBackgrounded: true`
+   - 这不是“先前台再切换”
+   - 而是直接进入后台托管路径
+
+### 27.3 `registerForeground(...)`：只登记，不接管完成态
+
+这条链比 `spawnShellTask(...)` 更容易被忽略。
+
+`registerForeground(...)` 做的事情只有：
+
+```text
+registerForeground(...)
+-> registerCleanup(...)
+-> 构造 LocalShellTaskState
+   - status: 'running'
+   - isBackgrounded: false
+   - shellCommand 仍挂着
+-> registerTask(...)
+-> return taskId
+```
+
+它**不会**：
+
+- 调 `shellCommand.background(...)`
+- 启动 watchdog
+- 挂 `shellCommand.result.then(...)`
+
+所以 `registerForeground(...)` 的本质不是后台化，而是：
+
+- 先把一个正在前台跑的长任务记进任务表里
+- 为后续可能的后台切换做准备
+
+### 27.4 前台转后台有两条不同子链
+
+当前台命令后来决定转后台时，有两个入口：
+
+1. `backgroundTask(taskId, getAppState, setAppState)`
+2. `backgroundExistingForegroundTask(taskId, shellCommand, description, setAppState, toolUseId?)`
+
+两者都做“原地后台化”，但适用场景不同。
+
+#### 27.4.1 `backgroundTask(...)`
+
+它更依赖任务表中的现有状态：
+
+```text
+backgroundTask(taskId, ...)
+-> 从 getAppState().tasks[taskId] 取 task
+-> 校验 isLocalShellTask / !isBackgrounded / shellCommand 存在
+-> shellCommand.background(taskId)
+-> setAppState(...) 把 isBackgrounded 设为 true
+-> startStallWatchdog(...)
+-> 挂 shellCommand.result.then(...)
+```
+
+它适合：
+
+- 任务已经完整登记在状态树里
+- 后台化时可以直接从 state 把 description / toolUseId / kind / agentId 全拿出来
+
+#### 27.4.2 `backgroundExistingForegroundTask(...)`
+
+这条链是为竞态场景准备的。  
+它会直接拿调用方手里的：
+
+- `taskId`
+- `shellCommand`
+- `description`
+
+然后只从 state 里补一部分字段，比如：
+
+- `agentId`
+
+主链是：
+
+```text
+backgroundExistingForegroundTask(...)
+-> shellCommand.background(taskId)
+-> setAppState(...) 把 isBackgrounded 设为 true
+-> startStallWatchdog(...)
+-> 挂 shellCommand.result.then(...)
+```
+
+和 `backgroundTask(...)` 很像，但它避免了“再从 state 重新找 shellCommand”这一步。  
+这条链主要是为了解决：
+
+- auto-background timer 已经触发
+- 前台任务早就注册过
+- 但不希望重复 registerTask / 重复发 task_started
+
+所以它是一个“避免重复注册和重复副作用”的竞态收束函数。
+
+### 27.5 `backgroundAll(...)`：批量切换不仅管 Bash，还管 Agent
+
+`backgroundAll(...)` 做的不是简单遍历 bash：
+
+```text
+backgroundAll(...)
+-> 找出所有 foreground bash tasks
+-> 对每个 taskId 调 backgroundTask(...)
+-> 找出所有 foreground agent tasks
+-> 对每个 taskId 调 backgroundAgentTask(...)
+```
+
+也就是说，在 UI 上 `Ctrl+B` 这类动作对应的其实是一个跨任务类型的批量迁移器。  
+它不只作用于 shell，也同时作用于 agent task。
+
+### 27.6 `startStallWatchdog(...)` 的逻辑比“超时提醒”严格得多
+
+这一层之前只提了用途，没有拆机制。
+
+它的完整判定逻辑大致是：
+
+```text
+startStallWatchdog(taskId, ...)
+-> 每 5 秒检查一次 outputPath 文件大小
+-> 若文件继续增长
+   -> 更新 lastSize / lastGrowth
+-> 若 45 秒都没有增长
+   -> tailFile(outputPath, 1024)
+   -> looksLikePrompt(content)
+   -> 若像交互提示
+      -> enqueuePendingNotification(...)
+      -> 停止 watchdog
+   -> 若不像交互提示
+      -> 重置 lastGrowth，继续观察
+```
+
+这里最关键的是：
+
+- “慢”不会触发提醒
+- “像卡在交互提示上”才会提醒
+
+### 27.7 `looksLikePrompt(...)` 用的是最后一行模式匹配
+
+`looksLikePrompt(...)` 不分析整段输出，只看 tail 的最后一行，匹配例如：
+
+- `(y/n)`
+- `[y/n]`
+- `(yes/no)`
+- `Press any key`
+- `Press Enter`
+- `Continue?`
+- `Overwrite?`
+- 以及一类以问句收尾的 directed question
+
+所以 stall watchdog 的目标不是“所有无输出任务”，而是：
+
+- 可能真的被终端交互卡住、而模型有能力改写命令重试的那一类任务
+
+### 27.8 stall notification 为什么故意不带 `<status>`
+
+watchdog 触发时发的是一条：
+
+- `<task_notification>`
+
+但故意**不带** `<status>`。  
+原因在代码注释里写得很清楚：
+
+- SDK emitter 会把 `<status>` 当终态信号
+- 如果随便塞一个未知值，消费者可能误把任务当成 completed
+
+所以这类 stall 提醒本质上是：
+
+- “任务还在跑，只是我觉得它卡在交互提示上了”
+
+而不是：
+
+- “任务已经结束”
+
+### 27.9 `enqueueShellNotification(...)` 先做 notified 去重，再发真正的完成通知
+
+完成通知链路不是直接 enqueue，而是先：
+
+```text
+enqueueShellNotification(...)
+-> updateTaskState(taskId, ...)
+-> 如果 task.notified 已经是 true
+   -> 直接 return
+-> 否则把 notified 设成 true
+-> abortSpeculation(setAppState)
+-> 生成 summary / outputPath / status XML
+-> enqueuePendingNotification(...)
+```
+
+这里有两个容易漏掉的关键点：
+
+1. `task.notified` 是原子去重标记
+   - 防止重复发送完成通知
+2. `abortSpeculation(setAppState)`
+   - 背景任务状态一变，prompt suggestion 的 speculative 结果可能就过期了
+   - 因此要主动废弃旧推测
+
+所以完成通知不仅影响消息队列，也会影响提示建议系统。
+
+### 27.10 `markTaskNotified(...)` 是专门为竞态抑制准备的
+
+这个函数很小，但语义很重要：
+
+```text
+markTaskNotified(taskId, setAppState)
+-> 如果 task.notified 已是 true，保持不变
+-> 否则设为 true
+```
+
+它的用途不是一般完成态，而是：
+
+- 当后台化和任务完成刚好 race 在一起时
+- tool result 已经携带了完整输出
+- 不希望随后又补发一条 `<task_notification>`
+
+所以这是一个专门用于“通知抑制”的竞态闸门。
+
+### 27.11 完成态真正的收束链
+
+无论是：
+
+- `spawnShellTask(...)`
+- `backgroundTask(...)`
+- `backgroundExistingForegroundTask(...)`
+
+最终都会收敛到一条共同尾链：
+
+```text
+shellCommand.result.then(async result => {
+  cancelStallWatchdog()
+  await flushAndCleanup(shellCommand)
+  updateTaskState(...)
+  cleanupFn?.()
+  enqueueShellNotification(...)
+  evictTaskOutput(taskId)
+})
+```
+
+其中每一步的职责分别是：
+
+- `cancelStallWatchdog()`
+  - 停止继续观察卡顿
+- `flushAndCleanup(shellCommand)`
+  - 先 `taskOutput.flush()`
+  - 再 `shellCommand.cleanup()`
+- `updateTaskState(...)`
+  - 把 `status/result/endTime` 写回状态树
+  - 并清空 `shellCommand`
+- `cleanupFn?.()`
+  - 释放通过 `registerCleanup(...)` 登记的清理动作
+- `enqueueShellNotification(...)`
+  - 往消息队列投递完成/失败/被杀通知
+- `evictTaskOutput(taskId)`
+  - 清理输出缓存
+
+这条链说明，后台任务“结束”并不只是子进程退出，而是一个显式的多步收尾事务。
+
+### 27.12 `flushAndCleanup(...)` 为什么独立抽出来
+
+`flushAndCleanup(...)` 很短，只做：
+
+```text
+await shellCommand.taskOutput.flush()
+shellCommand.cleanup()
+```
+
+但它被单独抽出来的意义是：
+
+- 确保磁盘输出先落完
+- 再做底层资源清理
+
+也就是说，通知系统读到的 `outputPath`，默认应当已经是可稳定读取的结果，而不是一份还没 flush 完的半成品。
+
+### 27.13 `unregisterForeground(...)` 说明“没后台化就完成”的任务要从状态树移除
+
+如果前台长任务最后并没有被后台化，而是直接结束，那么：
+
+- `unregisterForeground(taskId, setAppState)`
+
+会把它从 `AppState.tasks` 里删掉，并调用 `cleanupFn`。  
+它只在：
+
+- 仍是 foreground
+- `isBackgrounded === false`
+
+时才会移除。  
+所以这个函数的作用是：
+
+- 避免前台临时任务在状态树里残留成假后台任务
+
+### 27.14 这一层补完后的准确定位
+
+把 `LocalShellTask.tsx` 压缩成一句话：
+
+```text
+它不是 BashTool 的附属小工具，
+而是负责“本地 shell 任务如何进入全局任务系统、如何从前台迁到后台、
+如何识别交互卡顿、如何以去重通知和完整清理结束”的任务状态机
+```
+
+所以如果从系统分层看：
+
+- `BashTool`
+  - 决定要不要跑命令、如何把命令接入 runtime
+- `runShellCommand`
+  - 决定前台执行、何时后台化、如何轮询输出
+- `LocalShellTask`
+  - 决定后台任务怎样在全局状态树里生存、迁移、通知、收尾
+
+## 28. 更新后的薄弱点
+
+补完 `LocalShellTask` 后，当前文档还相对薄弱的重点基本收敛成两块：
+
+1. `StreamingToolExecutor`
+   - 尤其是流式 `tool_use` 执行、残余 `tool_result` 补齐、并发边界
+2. `services/compact/compact.ts`
+   - 尤其是 pre/post compact hooks、附件恢复、skill/plan/session memory 保留链
+
+如果继续深挖，我还是建议优先补第 2 块，因为它能把：
+
+- `/compact`
+- `autocompact`
+- `reactive compact`
+- post-compact 恢复机制
+
+真正合成一张闭环图。
