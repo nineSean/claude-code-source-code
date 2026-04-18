@@ -221,7 +221,7 @@ sequenceDiagram
 
 ### 4.4 `handlePromptSubmit()`
 
-[`utils/handlePromptSubmit.ts`](../utils/handlePromptSubmit.ts:120) 的职责是提交调度，而不是语义解析。
+[`utils/handlePromptSubmit.ts`](../utils/handlePromptSubmit.ts#L120) 的职责是提交调度，而不是语义解析。
 
 它做的关键事情：
 
@@ -244,7 +244,7 @@ sequenceDiagram
 
 ### 4.5 `processUserInput()`
 
-[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts:85) 是输入语义处理中心。
+[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts#L85) 是输入语义处理中心。
 
 它的输出结构是：
 
@@ -258,7 +258,7 @@ sequenceDiagram
 - `submitNextInput`
 
 真正的分流发生在 `processUserInputBase(...)`：
-[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts:281)
+[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts#L281)
 
 这个阶段会处理：
 
@@ -274,7 +274,7 @@ sequenceDiagram
 ### 4.6 slash command 分支
 
 关键判断点：
-[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts:430)
+[`utils/processUserInput/processUserInput.ts`](../utils/processUserInput/processUserInput.ts#L430)
 
 逻辑是：
 
@@ -291,13 +291,13 @@ inputString
 ### 4.7 普通文本分支
 
 普通文本最终进入：
-[`utils/processUserInput/processTextPrompt.ts`](../utils/processUserInput/processTextPrompt.ts:19)
+[`utils/processUserInput/processTextPrompt.ts`](../utils/processUserInput/processTextPrompt.ts#L19)
 
 它负责把文本输入和附件打包成标准消息对象，供后面的 `query(...)` 使用。
 
 ### 4.8 `onQuery(...)`
 
-[`screens/REPL.tsx`](../screens/REPL.tsx:2855) 里的 `onQuery(...)` 是 REPL 到 query 主循环的桥接层。
+[`screens/REPL.tsx`](../screens/REPL.tsx#L2855) 里的 `onQuery(...)` 是 REPL 到 query 主循环的桥接层。
 
 它会在调用 `query(...)` 之前准备：
 
@@ -310,7 +310,7 @@ inputString
 
 然后进入：
 
-- [`screens/REPL.tsx`](../screens/REPL.tsx:2793)
+- [`screens/REPL.tsx`](../screens/REPL.tsx#L2793)
 - `for await (const event of query(...))`
 
 也就是：REPL 本身不执行模型循环，它只是消费 `query()` 产生的流式事件。
@@ -338,7 +338,7 @@ flowchart TD
 
 ### 5.2 `query()`
 
-[`query.ts`](../query.ts:219) 的 `query()` 是一个外层异步生成器。
+[`query.ts`](../query.ts#L219) 的 `query()` 是一个外层异步生成器。
 
 它的职责较薄：
 
@@ -348,7 +348,7 @@ flowchart TD
 
 ### 5.3 `queryLoop()`
 
-[`query.ts`](../query.ts:241) 的 `queryLoop()` 才是真正的状态机。
+[`query.ts`](../query.ts#L241) 的 `queryLoop()` 才是真正的状态机。
 
 它维护的重要状态包括：
 
@@ -402,12 +402,12 @@ flowchart TD
 关键入口：
 
 - `queryModelWithStreaming(...)`
-  [`services/api/claude.ts`](../services/api/claude.ts:752)
+  [`services/api/claude.ts`](../services/api/claude.ts#L752)
 
 重试/fallback 关键点：
 
 - `withRetry(...)`
-  [`services/api/claude.ts`](../services/api/claude.ts:843)
+  [`services/api/claude.ts`](../services/api/claude.ts#L843)
 
 这里的职责边界可以概括为：
 
@@ -422,7 +422,7 @@ flowchart TD
 
 当 assistant 消息里出现 `tool_use` block 时，`query.ts` 会调用：
 
-- [`services/tools/toolOrchestration.ts`](../services/tools/toolOrchestration.ts:19)
+- [`services/tools/toolOrchestration.ts`](../services/tools/toolOrchestration.ts#L19)
 
 调用关系：
 
@@ -592,7 +592,7 @@ commands.ts
 ### 7.4 `loadAllCommands(cwd)`
 
 关键位置：
-[`commands.ts`](../commands.ts:449)
+[`commands.ts`](../commands.ts#L449)
 
 它会把这些来源统一合并：
 
@@ -609,7 +609,7 @@ commands.ts
 ### 7.5 `getCommands(cwd)`
 
 关键位置：
-[`commands.ts`](../commands.ts:476)
+[`commands.ts`](../commands.ts#L476)
 
 `getCommands(cwd)` 在 `loadAllCommands(cwd)` 基础上继续做：
 
@@ -628,9 +628,9 @@ commands.ts
 两个关键函数：
 
 - `getSkillToolCommands(...)`
-  [`commands.ts`](../commands.ts:563)
+  [`commands.ts`](../commands.ts#L563)
 - `getSlashCommandToolSkills(...)`
-  [`commands.ts`](../commands.ts:586)
+  [`commands.ts`](../commands.ts#L586)
 
 它们都是在总命令表上做子集过滤，只是用途不同：
 
@@ -887,7 +887,7 @@ initialClients + appState.mcp.clients
 
 ### 13.5 `getToolUseContext(...)`
 
-[`screens/REPL.tsx`](../screens/REPL.tsx:2392) 的 `getToolUseContext(...)` 是 REPL 内部最关键的桥梁函数之一。
+[`screens/REPL.tsx`](../screens/REPL.tsx#L2392) 的 `getToolUseContext(...)` 是 REPL 内部最关键的桥梁函数之一。
 
 它负责把“当前完整运行时”打包成一个 `ProcessUserInputContext` / `ToolUseContext`，供：
 
@@ -992,7 +992,7 @@ flowchart TD
 
 关键入口：
 
-- [`services/mcp/config.ts`](../services/mcp/config.ts:1071)
+- [`services/mcp/config.ts`](../services/mcp/config.ts#L1071)
 
 它会按 scope 拉取配置：
 
@@ -1030,7 +1030,7 @@ flowchart TD
 
 ### 14.4 `main.tsx` 中的 MCP 启动策略
 
-在 [`main.tsx`](../main.tsx:1788) 附近，MCP 启动策略分成两部分：
+在 [`main.tsx`](../main.tsx#L1788) 附近，MCP 启动策略分成两部分：
 
 1. 提前异步 kick off
    - `claudeaiConfigPromise`
@@ -1057,7 +1057,7 @@ flowchart TD
 
 关键入口：
 
-- [`services/mcp/client.ts`](../services/mcp/client.ts:2226)
+- [`services/mcp/client.ts`](../services/mcp/client.ts#L2226)
 
 这是真正的 MCP 接入核心。
 
@@ -1213,7 +1213,7 @@ flowchart TD
 
 关键函数：
 
-- [`tools/AgentTool/agentToolUtils.ts`](../tools/AgentTool/agentToolUtils.ts:122)
+- [`tools/AgentTool/agentToolUtils.ts`](../tools/AgentTool/agentToolUtils.ts#L122)
 
 它负责把 agent frontmatter / definition 里的：
 
@@ -1288,7 +1288,7 @@ fork path 是特殊例外：
 
 入口：
 
-- [`tools/AgentTool/runAgent.ts`](../tools/AgentTool/runAgent.ts:248)
+- [`tools/AgentTool/runAgent.ts`](../tools/AgentTool/runAgent.ts#L248)
 
 `runAgent(...)` 是子代理执行链的核心状态机。
 
@@ -1317,7 +1317,7 @@ fork path 是特殊例外：
 
 关键入口：
 
-- [`utils/forkedAgent.ts`](../utils/forkedAgent.ts:345)
+- [`utils/forkedAgent.ts`](../utils/forkedAgent.ts#L345)
 
 它的职责是从 parent `ToolUseContext` 派生一个 child context。
 
@@ -1363,7 +1363,7 @@ query({
 
 关键入口：
 
-- [`tools/AgentTool/resumeAgent.ts`](../tools/AgentTool/resumeAgent.ts:42)
+- [`tools/AgentTool/resumeAgent.ts`](../tools/AgentTool/resumeAgent.ts#L42)
 
 恢复流程：
 
@@ -1436,7 +1436,7 @@ flowchart TD
 
 在 `query.ts` 里，模型调用最终会走到：
 
-- [`services/api/claude.ts`](../services/api/claude.ts:752)
+- [`services/api/claude.ts`](../services/api/claude.ts#L752)
   - `queryModelWithStreaming(...)`
 
 它本身只是一个薄封装：
@@ -1725,7 +1725,7 @@ flowchart TD
 
 权限模式不是到了工具调用时才临时决定的，而是在启动期就初始化了。
 
-关键入口在 [`main.tsx`](../main.tsx:1392) 到 [`main.tsx`](../main.tsx:1778) 这一段。
+关键入口在 [`main.tsx`](../main.tsx#L1392) 到 [`main.tsx`](../main.tsx#L1778) 这一段。
 
 主链是：
 
@@ -1866,7 +1866,7 @@ runToolUse(...)
 
 ### 18.8 `BashTool` 自身的权限与只读判定
 
-[`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx:420) 里定义了 BashTool 的几个关键点：
+[`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx#L420) 里定义了 BashTool 的几个关键点：
 
 - `isConcurrencySafe(input)`
   - 依赖 `isReadOnly(input)`
@@ -1906,7 +1906,7 @@ runToolUse(...)
 
 权限通过后，才真正进入：
 
-- [`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx:624)
+- [`tools/BashTool/BashTool.tsx`](../tools/BashTool/BashTool.tsx#L624)
 
 核心链路：
 
