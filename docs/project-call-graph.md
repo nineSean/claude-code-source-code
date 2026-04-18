@@ -1541,9 +1541,11 @@ messages
 
 1. `normalizeMessagesForAPI(...)`
    - 把内部消息结构转换成 API 可接受的消息数组
-2. `ensureToolResultPairing(...)`
+2. [`ensureToolResultPairing(...)`](../utils/messages.ts#L5133)
    - 修补 resume/teleport 场景可能出现的 tool_use / tool_result 对不齐问题
-3. `stripExcessMediaItems(...)`
+3. [`stripAdvisorBlocks(...)`](../utils/messages.ts#L5466)
+   - 剥离 advisor 专属内容块，避免发送给不支持该特性的模型
+4. [`stripExcessMediaItems(...)`](../services/api/claude.ts#L956)
    - 避免 API 因媒体数量过多直接报错
 
 所以 `messagesForAPI` 是一份经过多轮“容错修复 + 协议标准化”的产物，而不是消息历史原样直传。
