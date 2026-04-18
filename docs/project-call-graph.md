@@ -1964,3 +1964,489 @@ runToolUse()
   - 把 Bash 的真实执行、输出累积、后台化、持久化、sandbox 适配再细化一层
 
 这两块已经处在当前项目“最深的执行叶子节点”附近了。
+
+## 21. `yoloClassifier` 深入调用链
+
+这一层已经不是“某个工具能不能用”的简单判断，而是 auto mode 下的一次独立小型模型调用。
+
+入口仍然在：
+
+- [`utils/permissions/permissions.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/permissions.ts)
+
+当 `hasPermissionsToUseTool(...)` 进入 auto mode，且：
+
+- 不是 allowlist 可直接放行
+- 不是 `acceptEdits` 可直接放行
+- 不是明确必须人工交互的场景
+
+就会调用：
+
+- [`utils/permissions/yoloClassifier.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/yoloClassifier.ts)
+
+核心主链如下：
+
+```text
+hasPermissionsToUseTool(...)
+-> classifyYoloAction(action, messages, context)
+-> buildToolLookup(tools)
+-> toCompact(action, lookup)
+-> buildYoloSystemPrompt(context)
+-> buildTranscriptEntries(messages)
+-> buildClaudeMdMessage()
+-> 组 classifier user blocks
+-> 选择 classifier model / mode
+-> sideQuery(...)
+-> 解析 allow / deny / ask / reason
+-> 返回给 hasPermissionsToUseTool(...)
+```
+
+### 21.1 classifier 输入不是原始工具入参，而是 compact action
+
+`classifyYoloAction(...)` 先做两步规整：
+
+1. `buildToolLookup(tools)`
+2. `toCompact(action, lookup)`
+
+目的不是为了业务功能，而是为了把工具调用压缩成更稳定、更短的“判定材料”。  
+例如 bash 不会把整套 `ToolUseContext` 扔给 classifier，而是尽量只给：
+
+- 工具名
+- 关键参数
+- 压缩后的命令摘要
+
+这样做有两个直接收益：
+
+- classifier prompt 更短，降低成本
+- 相似请求更容易吃到 prompt cache
+
+### 21.2 classifier 会重建一份“更适合安全判断”的上下文
+
+`classifyYoloAction(...)` 不直接复用主对话 prompt，而是单独构建：
+
+- `buildYoloSystemPrompt(context)`
+- `buildTranscriptEntries(messages)`
+- `buildClaudeMdMessage()`
+
+也就是说 classifier 看到的不是主模型那套完整 system prompt，而是一份面向“是否允许自动执行”的专用上下文。  
+它重点抽取的是：
+
+- 最近对话里用户到底要求了什么
+- 当前工具动作是什么
+- 项目规则里有哪些限制
+- `CLAUDE.md` / 本地约束里有没有补充要求
+
+这一步本质上是在做“安全判定视角下的上下文重写”。
+
+### 21.3 classifier 也做 token / 长度预算和 telemetry
+
+在发请求前，`classifyYoloAction(...)` 会记录：
+
+- `mainLoopTokens`
+- `classifierChars`
+- `classifierTokensEst`
+
+并上报 prompt 长度相关 telemetry。  
+这里的目的不是展示给用户，而是为了回答两个内部问题：
+
+1. classifier 相比主循环到底多花了多少上下文
+2. transcript 太长时，auto mode 判定是否开始失真或退化
+
+所以 classifier 不是“顺手问一下另一个模型”，而是一个被显式观测和调优的执行子系统。
+
+### 21.4 model 选择链：不一定跟主模型完全一致
+
+`getClassifierModel()` 的优先级大致是：
+
+1. 特定环境变量覆盖
+2. GrowthBook / 远程实验配置
+3. 主循环当前使用的 model
+
+这说明 classifier 在产品设计上被视为一条可独立实验和替换的链路。  
+也就是说：
+
+- 主模型可以偏能力
+- classifier 可以偏成本、稳定性或延迟
+
+两者并不必须强绑定。
+
+### 21.5 两阶段 XML classifier：这是 auto mode 的真正深层分支
+
+如果 `isTwoStageClassifierEnabled()` 为真，`classifyYoloAction(...)` 不走旧的单阶段 tool schema 分类，而会转去：
+
+- `classifyYoloActionXml(...)`
+
+主链如下：
+
+```text
+classifyYoloAction(...)
+-> isTwoStageClassifierEnabled()
+-> classifyYoloActionXml(...)
+-> resolveTwoStageClassifier()
+-> getTwoStageMode()
+-> stage 1 fast classifier
+-> 如结论明确则直接返回
+-> 否则 stage 2 thinking classifier
+-> parseXmlClassifierResponse(...)
+-> maybeDumpAutoMode(...)
+-> setLastClassifierRequests(...)
+-> logAutoModeOutcome(...)
+```
+
+它支持三种模式：
+
+- `both`
+- `fast`
+- `thinking`
+
+其中默认最重要的是 `both`：
+
+1. 先跑一个低成本、低 token 的 fast stage
+2. 如果 fast stage 已能明确 allow 或 deny，就直接结束
+3. 如果不够确定，再进入更长上下文、更高 token 的 thinking stage
+
+这条链的核心思想很像“分层推理”：
+
+- 大部分简单请求用便宜路径解决
+- 复杂边界请求再升级成本
+
+### 21.6 stage 1 / stage 2 的职责分工
+
+stage 1 的特点：
+
+- `max_tokens` 很小
+- 更偏快速判定
+- 可以配置 `stop_sequences`
+- 适合明显安全或明显危险的命令
+
+stage 2 的特点：
+
+- token 预算更大
+- 允许更复杂的推理展开
+- 更适合依赖上下文、用户意图和项目约束综合判断的场景
+
+所以它不是两个模型随便串起来，而是“快速门卫 + 深度复核”的结构。
+
+### 21.7 旧链路：单阶段 tool-use classifier
+
+如果两阶段模式没开，系统会走旧链：
+
+```text
+classifyYoloAction(...)
+-> sideQuery(...)
+-> 传入 YOLO_CLASSIFIER_TOOL_SCHEMA
+-> tool_choice 指向 classifier tool
+-> 解析 tool input
+-> 映射成 allow / deny / ask / reason
+```
+
+这条链的设计特点是：
+
+- 把“分类结论”包装成一个结构化 tool 返回
+- 解析逻辑简单
+- 但相对 XML 两阶段方案，策略空间和可调优性更弱
+
+因此从代码结构上看，项目正在把 classifier 从“工具化小判断器”演进成“独立安全推理子回路”。
+
+### 21.8 classifier 结果如何回流到主权限判定
+
+`classifyYoloAction(...)` 的结果会回到：
+
+- `hasPermissionsToUseTool(...)`
+
+然后再映射成：
+
+- 直接 `allow`
+- 直接 `deny`
+- `ask`
+- classifier unavailable 的降级结果
+- transcript too long 的保守拒绝或回退逻辑
+
+也就是说，classifier 本身不直接执行工具。  
+它只是给权限系统提供一个高置信度判定，再由权限系统统一决定：
+
+- 放行
+- 拒绝
+- 交互确认
+
+### 21.9 这一层的本质
+
+把 `yoloClassifier` 压缩成一句话就是：
+
+```text
+auto mode 无法直接判定时
+-> 单独构造安全判定上下文
+-> 发起一轮 sideQuery
+-> 用结构化分类结果反哺权限系统
+```
+
+所以它在整个项目里的定位，不是附属工具，而是：
+
+- auto mode 的安全裁决器
+- 权限系统和模型系统之间的桥
+- 一个可独立演进、可独立实验的子模型回路
+
+## 22. `runShellCommand()` 与 Bash 后台任务链
+
+这一层是 Bash 真正落到本地 runtime 的地方。
+
+入口在：
+
+- [`tools/BashTool/BashTool.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tools/BashTool/BashTool.tsx)
+
+从 `BashTool.call(...)` 往下的主链如下：
+
+```text
+BashTool.call(...)
+-> runShellCommand(...)
+-> exec(command, signal, "bash", options)
+-> onProgress(...)
+-> 前台执行 / 超时自动后台化 / 显式后台化
+-> LocalShellTask 状态注册
+-> TaskOutput 轮询
+-> 完成后 flush / cleanup / notification
+-> BashTool 整理 tool_result
+```
+
+### 22.1 `BashTool.call(...)` 只是壳，真正 runtime 在 `runShellCommand(...)`
+
+`BashTool.call(...)` 负责的更多是协议适配：
+
+- 处理 `_simulatedSedEdit`
+- 调用 `runShellCommand(...)`
+- 接收 `bash_progress`
+- 对结果做 `interpretCommandResult(...)`
+- 整理 stdout / persisted output / telemetry
+- 生成标准工具结果
+
+真正“怎样执行命令、怎样后台化、怎样轮询输出”的逻辑，基本都在 `runShellCommand(...)`。
+
+### 22.2 `runShellCommand(...)` 是一个 async generator
+
+这一点很关键。  
+它不是返回一个一次性的 Promise，而是持续 `yield`：
+
+- 进度事件
+- 最终结果
+- 后台任务切换结果
+
+所以 `BashTool.call(...)` 能一边把输出回推给上层 UI，一边继续等待命令结束。  
+这也是它能同时支持：
+
+- 流式终端输出
+- 前后台切换
+- 最终结构化结果
+
+的根本原因。
+
+### 22.3 真正的底层执行从 `exec(...)` 开始
+
+在 `runShellCommand(...)` 里，会调用底层：
+
+```text
+exec(command, abortController.signal, "bash", {
+  onProgress,
+  preventCwdChanges,
+  shouldUseSandbox(...),
+  shouldAutoBackground,
+})
+```
+
+也就是说，传给底层 shell runtime 的，不只是命令字符串，还包括：
+
+- 中断信号
+- 是否阻止修改 cwd
+- 是否使用 sandbox
+- 是否允许自动后台化
+- 进度回调
+
+所以这里已经不再是“child_process.exec 的轻封装”，而是一层产品化 shell 调度接口。
+
+### 22.4 前台短命令优化：先赌一把它能很快跑完
+
+`runShellCommand(...)` 一开始不会立刻把任务注册成后台任务。  
+它会先做一次竞争：
+
+1. 等待命令正常完成
+2. 同时等待一个短时间阈值
+
+如果命令很快结束，就直接按前台结果返回。  
+这样可以避免把大量短命令都走一遍后台任务注册和轮询系统。
+
+所以它实际上做了一个典型的 runtime 优化：
+
+- 短命令走轻路径
+- 长命令再进入重管理路径
+
+### 22.5 三种后台化来源
+
+`runShellCommand(...)` 支持三种不同来源的后台化：
+
+1. 用户或模型显式请求 `run_in_background: true`
+2. 命令执行超时，触发 `shellCommand.onTimeout(...)`
+3. assistant/kairos 模式下，超过 blocking budget 自动后台化
+
+这三种来源最后都会汇到同一套后台任务系统，但它们的触发语义不同：
+
+- 显式后台化：一开始就不阻塞当前回合
+- 超时后台化：先尝试前台执行，超时后转后台
+- budget 后台化：为了保持交互流畅，主动把长任务挪走
+
+### 22.6 进入后台后，控制权交给 `LocalShellTask`
+
+后台任务的核心在：
+
+- [`tasks/LocalShellTask/LocalShellTask.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tasks/LocalShellTask/LocalShellTask.tsx)
+
+关键入口有：
+
+- `spawnShellTask(...)`
+- `registerForeground(...)`
+- `backgroundTask(...)`
+- `backgroundAll(...)`
+
+它们的职责分工是：
+
+- `spawnShellTask(...)`
+  - 直接以后台任务方式托管 shellCommand
+- `registerForeground(...)`
+  - 先把一个仍在前台的长任务登记进任务表
+- `backgroundTask(...)`
+  - 把已经登记的前台任务原地切成后台
+- `backgroundAll(...)`
+  - 在需要统一卸载阻塞时，一次性后台化所有前台 bash / agent 任务
+
+所以后台系统不是“命令执行完以后顺手记一笔”，而是一个独立任务表。
+
+### 22.7 `TaskOutput` 轮询是 Bash 输出持续可见的关键
+
+进入重路径后，`runShellCommand(...)` 会：
+
+- `TaskOutput.startPolling(taskId)`
+
+并在结束时：
+
+- `TaskOutput.stopPolling(taskId)`
+
+轮询系统负责把：
+
+- 新增输出
+- 累积行数
+- 累积字节数
+
+持续反馈回来。  
+因此上层看到的 `bash_progress` 并不是来自单次 stdout dump，而是来自持续轮询后的增量投递。
+
+### 22.8 stall watchdog：后台任务不是放着不管
+
+`LocalShellTask` 在后台化时会启动：
+
+- `startStallWatchdog(...)`
+
+它会观察任务输出尾部，检测命令是否疑似卡在：
+
+- 等待交互输入
+- pager
+- 密码提示
+- 其它阻塞式终端状态
+
+一旦命中，就会安排通知。  
+所以后台化并不意味着系统放弃理解这个任务，而是转成“低打扰、持续观察”的模式。
+
+### 22.9 完成后的清理链
+
+后台任务完成时，大致会经历：
+
+```text
+shellCommand.result resolve
+-> flushAndCleanup(shellCommand)
+-> 更新 task state completed / failed
+-> enqueueShellNotification(...)
+-> evictTaskOutput(taskId)
+```
+
+这里的几个重点分别是：
+
+- `flushAndCleanup(...)`
+  - 把底层输出和临时资源收尾
+- task state 更新
+  - 让前端 / REPL 能看到任务状态变化
+- `enqueueShellNotification(...)`
+  - 往消息系统里塞一条可被后续回合消费的通知
+- `evictTaskOutput(...)`
+  - 从轮询缓存中移除旧输出，避免持续占内存
+
+这说明 Bash 后台任务最终也会重新回到“消息驱动”的主系统里。
+
+### 22.10 背景 Bash 任务和 query 主循环如何重新接上
+
+这一条链在产品层面很重要：
+
+```text
+query
+-> BashTool.call
+-> runShellCommand
+-> 后台化
+-> LocalShellTask 完成
+-> task notification 入队
+-> REPL / appState 收到任务状态更新
+-> 后续 query 回合可感知到这条结果
+```
+
+也就是说，一个后台 Bash 任务虽然暂时脱离当前 `tool_use` 回合同步完成，但并没有脱离整个 agent runtime。  
+它只是从：
+
+- 同步 tool result 路径
+
+切换成了：
+
+- 异步任务通知路径
+
+### 22.11 这一层的本质
+
+把 `runShellCommand(...)` 压缩成一句话就是：
+
+```text
+把一次 bash tool 调用升级成
+“可流式输出、可中断、可后台化、可通知、可持久化”的本地任务运行时
+```
+
+因此在这个项目里，Bash 不是普通工具，而更像：
+
+- 一个嵌入式终端 runtime
+- 一个带任务系统的执行后端
+- Agent 能力里最接近操作系统调度层的一环
+
+## 23. 再往下看时，整个项目最深的闭环是什么
+
+如果把前面所有细化内容重新压缩成一条最深闭环，可以写成：
+
+```text
+用户输入
+-> REPL / processUserInput
+-> query
+-> 模型返回 tool_use(BashTool)
+-> runToolUse
+-> hasPermissionsToUseTool
+-> auto mode 下 classifyYoloAction
+-> allow 后进入 BashTool.call
+-> runShellCommand
+-> exec / LocalShellTask / TaskOutput
+-> tool_result 或 task notification
+-> 回流到 query / REPL / appState
+-> 下一轮模型继续消费新的世界状态
+```
+
+这条闭环说明，这个项目最核心的并不是“聊天”本身，而是三套运行时彼此咬合：
+
+- 对话运行时：`query / messages / streaming`
+- 权限运行时：`permission / classifier / approval`
+- 执行运行时：`BashTool / LocalShellTask / task output`
+
+前两层决定“该不该做”，后一层负责“怎么做完并把结果带回来”。
+
+如果还要继续深挖，下一轮最值得继续拆的两个文件会是：
+
+- [`utils/permissions/yoloClassifier.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/permissions/yoloClassifier.ts)
+  - 重点拆 prompt 组装、XML response 解析、telemetry 字段
+- [`tasks/LocalShellTask/LocalShellTask.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tasks/LocalShellTask/LocalShellTask.tsx)
+  - 重点拆任务表、watchdog、notification payload 和状态迁移
