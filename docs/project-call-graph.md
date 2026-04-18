@@ -1,3 +1,38 @@
+# 项目调用图
+
+## 目录
+
+- [1. 总体结构](#1-总体结构)
+- [2. 总体调用图](#2-总体调用图)
+- [3. 启动链](#3-启动链)
+- [4. REPL 输入链](#4-repl-输入链)
+- [5. `query()` 主循环](#5-query-主循环)
+- [6. 工具执行链](#6-工具执行链)
+- [7. `commands / skills / plugins / MCP` 装配链](#7-commands--skills--plugins--mcp-装配链)
+- [8. tools 装配链](#8-tools-装配链)
+- [9. MCP 注入链](#9-mcp-注入链)
+- [10. 非交互/SDK 路径：`QueryEngine`](#10-非交互sdk-路径queryengine)
+- [11. 关键边界总结](#11-关键边界总结)
+- [12. 最短路径记忆法](#12-最短路径记忆法)
+- [13. REPL 内部状态装配链](#13-repl-内部状态装配链)
+- [14. MCP 深入调用链](#14-mcp-深入调用链)
+- [15. AgentTool / 子代理深入调用链](#15-agenttool--子代理深入调用链)
+- [16. 一张更完整的深层调用图](#16-一张更完整的深层调用图)
+- [17. `services/api/claude.ts` 深入调用链](#17-servicesapiclaudets-深入调用链)
+- [18. BashTool + 权限系统 深入调用链](#18-bashtool--权限系统-深入调用链)
+- [19. `yoloClassifier` 深入调用链](#19-yoloclassifier-深入调用链)
+- [20. `runShellCommand()` 与 Bash 后台任务链](#20-runshellcommand-与-bash-后台任务链)
+- [21. 再往下看时，整个项目最深的闭环是什么](#21-再往下看时整个项目最深的闭环是什么)
+- [22. slash command 真正落地执行链](#22-slash-command-真正落地执行链)
+- [23. `queryLoop` 的 compact / 恢复 / stop hooks 状态机](#23-queryloop-的-compact--恢复--stop-hooks-状态机)
+- [24. `StreamingToolExecutor` 深入调用链](#24-streamingtoolexecutor-深入调用链)
+- [25. `tasks/LocalShellTask/LocalShellTask.tsx` 深入调用链](#25-taskslocalshelltasklocalshelltasktsx-深入调用链)
+- [26. `services/compact/compact.ts` 深入调用链](#26-servicescompactcompactts-深入调用链)
+- [27. `services/tools/toolExecution.ts` 深入调用链](#27-servicestoolstoolexecutionts-深入调用链)
+- [28. `query/stopHooks.ts` 深入调用链](#28-querystophooksts-深入调用链)
+- [29. `services/compact/sessionMemoryCompact.ts` 深入调用链](#29-servicescompactsessionmemorycompactts-深入调用链)
+- [30. 开放问题：被引用但未在当前仓库提供实现的链路](#30-开放问题被引用但未在当前仓库提供实现的链路)
+
 ## 1. 总体结构
 
 这个项目可以理解成一个以 [`main.tsx`](../main.tsx) 为总入口的大型单体应用。它负责：
@@ -2419,9 +2454,9 @@ query
 
 前两层决定“该不该做”，后一层负责“怎么做完并把结果带回来”。
 
-## 22. 补漏一：slash command 真正落地执行链
+## 22. slash command 真正落地执行链
 
-回看整份文档后，输入链虽然已经写到：
+第 4 节的输入链虽然已经写到：
 
 ```text
 REPL
@@ -2429,7 +2464,7 @@ REPL
 -> processUserInput(...)
 ```
 
-但真正“slash command 到底怎么分发、哪些分支会继续 query、哪些分支直接在本地结束”，之前还没有拆完整。  
+但真正“slash command 到底怎么分发、哪些分支会继续 query、哪些分支直接在本地结束”，还没有拆完整。  
 这一层主要在：
 
 - [`utils/processUserInput/processSlashCommand.tsx`](../utils/processUserInput/processSlashCommand.tsx)
@@ -2580,6 +2615,8 @@ local slash command
 - 直接替换消息面
 - 再让后续回合在新上下文上继续
 
+`buildPostCompactMessages(...)` 的具体形状见第 26.1 节，整体 compact 流水线见第 26 节；与 `queryLoop` 的 reactive compact / autocompact 路径在第 23.1–23.3 节展开。
+
 ### 22.6 `prompt` 分支：slash command 展开成 prompt，再继续 query
 
 `command.type === 'prompt'` 时，链路会进入 prompt command 的展开逻辑。  
@@ -2669,7 +2706,7 @@ slash command 系统不是简单路由，
 统一转换成消息、状态更新和可选 query 继续执行的输入调度层
 ```
 
-## 23. 补漏二：`queryLoop` 的 compact / 恢复 / stop hooks 状态机
+## 23. `queryLoop` 的 compact / 恢复 / stop hooks 状态机
 
 前面的文档已经写了：
 
@@ -4168,29 +4205,15 @@ handleStopHooks(...)
 这类敏感结构在裁剪后仍然合法
 ```
 
-## 30. 当前源码里“被引用但未随仓库提供实现”的链路
+## 30. 开放问题：被引用但未在当前仓库提供实现的链路
 
-继续 review 到这里，有两类链路在当前 checkout 里只能看到调用点，看不到实现文件：
+下面两条链在当前 checkout 里只能看到调用点，看不到实现文件。它们都在 [`query.ts`](../query.ts) 中以 feature gate + `require(...)` 的方式接入：
 
-1. `reactiveCompact`
-2. `contextCollapse`
+| 模块 | require 路径 | 调用入口 | 已知职责 | 待补内容 |
+| --- | --- | --- | --- | --- |
+| `reactiveCompact` | `./services/compact/reactiveCompact.js` | `queryLoop()` 中 prompt-too-long / media-size 错误恢复路径 | 在 `autocompact` 之后、surface error 之前的最后一道压缩兜底 | strip-retry、media recovery 两条子链的函数级拆解 |
+| `contextCollapse` | `./services/contextCollapse/index.js` | `queryLoop()` 在调 API 前的上下文治理阶段 | 把历史折叠成投影视图，并在 overflow 时尝试恢复 | staged collapse、`recoverFromOverflow(...)` 内部状态机 |
 
-在 [`query.ts`](../query.ts) 里能看到它们被 feature gate 后 `require(...)`：
+它们在 `queryLoop` 恢复链中的位置见第 23.1、23.3 节。
 
-- `./services/compact/reactiveCompact.js`
-- `./services/contextCollapse/index.js`
-
-但在当前仓库树里并没有对应源码文件。  
-因此这两条链我现在只能确认：
-
-- `queryLoop()` 的调用位置
-- 它们在恢复链中的职责边界
-
-还不能像前面那些本地文件一样继续拆到函数级实现。
-
-如果后续你把这两块源码也放进当前 checkout，我可以继续把：
-
-- reactive compact 的 strip-retry / media recovery
-- context collapse 的 staged collapse / overflow recover
-
-补成同样粒度的章节。
+如果后续把这两块源码放进当前 checkout，可以按现有「总图 → 子链 → 本质定位」的三段式继续补章节。
