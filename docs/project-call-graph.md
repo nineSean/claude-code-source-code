@@ -1403,7 +1403,7 @@ flowchart TD
 
 - [`services/api/claude.ts`](../services/api/claude.ts:752)
   - `queryModelWithStreaming(...)`
-¡
+
 它本身只是一个薄封装：
 
 ```text
@@ -3180,7 +3180,7 @@ registerForeground(...)
 
 两者都做“原地后台化”，但适用场景不同。
 
-#### 27.4.1 `backgroundTask(...)`
+#### 25.4.1 `backgroundTask(...)`
 
 它更依赖任务表中的现有状态：
 
@@ -3199,7 +3199,7 @@ backgroundTask(taskId, ...)
 - 任务已经完整登记在状态树里
 - 后台化时可以直接从 state 把 description / toolUseId / kind / agentId 全拿出来
 
-#### 27.4.2 `backgroundExistingForegroundTask(...)`
+#### 25.4.2 `backgroundExistingForegroundTask(...)`
 
 这条链是为竞态场景准备的。  
 它会直接拿调用方手里的：
