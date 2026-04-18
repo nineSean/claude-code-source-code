@@ -1417,7 +1417,7 @@ flowchart TD
 
 - [`services/api/claude.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/services/api/claude.ts:752)
   - `queryModelWithStreaming(...)`
-
+¡
 它本身只是一个薄封装：
 
 ```text
@@ -2450,3 +2450,468 @@ query
   - 重点拆 prompt 组装、XML response 解析、telemetry 字段
 - [`tasks/LocalShellTask/LocalShellTask.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/tasks/LocalShellTask/LocalShellTask.tsx)
   - 重点拆任务表、watchdog、notification payload 和状态迁移
+
+## 24. 补漏一：slash command 真正落地执行链
+
+回看整份文档后，输入链虽然已经写到：
+
+```text
+REPL
+-> handlePromptSubmit(...)
+-> processUserInput(...)
+```
+
+但真正“slash command 到底怎么分发、哪些分支会继续 query、哪些分支直接在本地结束”，之前还没有拆完整。  
+这一层主要在：
+
+- [`utils/processUserInput/processSlashCommand.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/utils/processUserInput/processSlashCommand.tsx)
+- [`screens/REPL.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/screens/REPL.tsx)
+
+主链可以细化成：
+
+```text
+processUserInputBase(...)
+-> parseSlashCommand(inputString)
+-> processSlashCommand(...)
+-> hasCommand(...) / getCommand(...)
+-> getMessagesForSlashCommand(...)
+-> 按 command.type 分支
+   1. local-jsx
+   2. local
+   3. prompt
+-> 返回 messages / shouldQuery / allowedTools / model / effort / nextInput
+-> REPL.onQuery(...)
+-> REPL.onQueryImpl(...)
+-> shouldQuery ? 进入 query() : 本地结束
+```
+
+### 24.1 `processSlashCommand(...)` 先做“到底是不是命令”判定
+
+这一层很重要，因为输入长得像 `/xxx`，不代表它一定真是 slash command。
+
+`processSlashCommand(...)` 先做：
+
+- `parseSlashCommand(inputString)`
+- `hasCommand(commandName, context.options.commands)`
+
+然后分成三类：
+
+1. 不是合法 slash 格式
+   - 直接回一条错误消息
+   - `shouldQuery: false`
+2. 看起来像命令名，但根本没注册
+   - 回 `Unknown skill/command`
+   - `shouldQuery: false`
+3. 虽然以 `/` 开头，但更像普通文本或路径
+   - 回退成普通 user prompt
+   - `shouldQuery: true`
+
+这说明 slash command 解析器不是一个生硬路由器，而是带“回退到普通 prompt”的容错层。
+
+### 24.2 `getMessagesForSlashCommand(...)` 才是真正的分发中心
+
+一旦确认命令存在，核心分发会进入：
+
+- `getMessagesForSlashCommand(commandName, args, ...)`
+
+这里先做两个前置判断：
+
+1. `getCommand(commandName, context.options.commands)`
+2. 如果是 `prompt` 且可用户调用，就 `recordSkillUsage(commandName)`
+
+然后还会检查：
+
+- `command.userInvocable === false`
+
+这类命令只能给模型通过 `SkillTool` 用，用户手敲 `/name` 不允许直接执行。  
+因此 slash command 系统和 skill 系统虽然共用 `Command` 抽象，但入口权限并不一样。
+
+### 24.3 `local-jsx` 分支：命令先渲染 UI，再通过 `onDone(...)` 产出消息
+
+`command.type === 'local-jsx'` 时，链路是：
+
+```text
+getMessagesForSlashCommand(...)
+-> command.load()
+-> mod.call(onDone, context, args)
+-> 可能返回 JSX
+-> setToolJSX(...)
+-> 等 onDone(result, options)
+-> resolve messages / shouldQuery / nextInput / submitNextInput
+```
+
+这里的关键点有三个：
+
+1. `local-jsx` 不是同步返回字符串
+   - 它可能先弹一个本地 Ink UI
+   - 用户在 UI 内部再做交互
+2. 真正结束信号是 `onDone(...)`
+   - 文档里此前没覆盖这层
+3. `display` / `metaMessages` / `nextInput` / `submitNextInput`
+   - 允许命令决定：
+     - 是否跳过 transcript
+     - 是否给模型塞隐藏消息
+     - 是否预填下一条输入
+     - 是否自动提交下一条输入
+
+因此 `local-jsx` 本质上是一个“小型本地状态机命令”，不是单次函数调用。
+
+### 24.4 `local` 分支：命令本地执行，但结果会被包装成消息
+
+`command.type === 'local'` 时，链路大致是：
+
+```text
+getMessagesForSlashCommand(...)
+-> command.load()
+-> mod.call(args, context)
+-> 返回 skip / compact / 普通结果 / 错误
+-> 包装成 user/system/local-command-stdout 消息
+-> shouldQuery 通常为 false
+```
+
+这里有几个重要子分支：
+
+1. `result.type === 'skip'`
+   - 不写消息
+   - 直接结束
+2. `result.type === 'compact'`
+   - 特殊处理
+   - `buildPostCompactMessages(...)`
+   - `shouldQuery: false`
+3. 普通本地命令
+   - 生成 `<local-command-stdout>` 风格消息
+4. 本地命令异常
+   - 包装成错误消息而不是直接把异常炸到 REPL
+
+所以 `local` 命令虽然不进主模型，但结果仍然会被转写进统一消息协议。
+
+### 24.5 `/compact` 是 slash command 和 compact 子系统的连接点
+
+这一点之前文档只在 compact 侧提过，没有从输入侧讲清楚。
+
+当 `local` 命令返回 `result.type === 'compact'` 时，执行链变成：
+
+```text
+local slash command
+-> 返回 compactionResult
+-> resetMicrocompactState()
+-> buildPostCompactMessages(compactionResultWithSlashMessages)
+-> shouldQuery: false
+-> REPL.onQueryImpl(...) 检测 compact boundary
+-> conversationId 刷新
+-> proactive/context-blocked 状态清理
+```
+
+也就是说，`/compact` 并不是：
+
+- 先发给模型，再让模型决定压缩
+
+而是：
+
+- 先作为本地命令触发 compact 子系统
+- 直接替换消息面
+- 再让后续回合在新上下文上继续
+
+### 24.6 `prompt` 分支：slash command 展开成 prompt，再继续 query
+
+`command.type === 'prompt'` 时，链路会进入 prompt command 的展开逻辑。  
+可以把它理解成：
+
+```text
+/some-skill args
+-> command.load()
+-> 生成 prompt 文本 / command message / allowedTools / model / effort
+-> createUserMessage(...)
+-> shouldQuery: true
+-> REPL.onQuery(...)
+-> query(...)
+```
+
+这一类命令最像“技能注入器”：
+
+- slash command 本身不执行副作用
+- 它只是改写下一轮发给模型的提示和权限范围
+
+这也是为什么 skill frontmatter 可以影响：
+
+- `allowedTools`
+- `model`
+- `effort`
+
+### 24.7 `shouldQuery` 是 slash command 与 query 主循环之间的硬边界
+
+`processSlashCommand(...)` 最终一定会返回：
+
+- `messages`
+- `shouldQuery`
+- 可选 `allowedTools / model / effort / nextInput / submitNextInput`
+
+然后到 [`screens/REPL.tsx`](/Users/ninesean/Repos/ai/claude-code-source-code/screens/REPL.tsx) 的 `onQueryImpl(...)` 时：
+
+1. 先把 slash-command-scoped `allowedTools` 写入 store
+2. 再看 `shouldQuery`
+
+如果：
+
+- `shouldQuery === false`
+
+则：
+
+- 不进入 `query()`
+- 若是 compact，则刷新会话视图
+- 清 loading / abort 状态后直接返回
+
+如果：
+
+- `shouldQuery === true`
+
+才会：
+
+- 构建 `toolUseContext`
+- 带着命令附带的 `model / effort / allowedTools`
+- 进入 `query(...)`
+
+所以整个输入系统的真正分界点，不是“是不是 slash command”，而是：
+
+- 这个输入最后是否要进入模型主循环
+
+### 24.8 `nextInput / submitNextInput` 让 slash command 能串起后续输入
+
+这是之前文档里完全没写到的一层。
+
+某些命令在完成后可以返回：
+
+- `nextInput`
+- `submitNextInput`
+
+这意味着命令不仅能产出本轮消息，还能安排：
+
+- 下一条输入框预填什么
+- 要不要自动提交下一条输入
+
+所以有些 slash command 实际上是在编排多步交互，而不是只完成当前一步。
+
+### 24.9 这一层补完后的结论
+
+把 slash command 执行链压缩成一句话：
+
+```text
+slash command 系统不是简单路由，
+而是一个把“本地 UI 命令 / 本地副作用命令 / prompt 技能命令”
+统一转换成消息、状态更新和可选 query 继续执行的输入调度层
+```
+
+## 25. 补漏二：`queryLoop` 的 compact / 恢复 / stop hooks 状态机
+
+前面的文档已经写了：
+
+- `query -> API -> tool_use -> runTools`
+- `services/api/claude.ts`
+- `BashTool / permission / classifier`
+
+但还有一块关键横切逻辑此前没有系统讲清楚：  
+`queryLoop()` 不是一条“调 API 然后结束”的直线，而是一个多阶段恢复状态机。
+
+入口仍然是：
+
+- [`query.ts`](/Users/ninesean/Repos/ai/claude-code-source-code/query.ts)
+
+这里最值得补的主链如下：
+
+```text
+queryLoop(state)
+-> applyToolResultBudget(...)
+-> snipCompactIfNeeded(...)
+-> microcompact(...)
+-> contextCollapse.applyCollapsesIfNeeded(...)
+-> autocompact(...)
+-> 如 compact 成功则 buildPostCompactMessages(...)
+-> 调模型流式请求
+-> 如 413 / media / max_output_tokens
+   -> collapse drain / reactive compact / retry / meta resume
+-> 如正常 assistant 响应
+   -> post-sampling hooks
+   -> stop hooks
+-> 如 stop hooks 阻塞
+   -> 注入 blockingErrors
+   -> state = next
+   -> continue
+-> 如 tool_use
+   -> runTools(...)
+   -> 下一轮
+```
+
+### 25.1 进入 API 前，`queryLoop` 先跑四层上下文治理
+
+在真正请求模型前，`queryLoop()` 会依次处理：
+
+1. `applyToolResultBudget(...)`
+2. `snipCompactIfNeeded(...)`
+3. `microcompact(...)`
+4. `contextCollapse.applyCollapsesIfNeeded(...)`
+5. `autocompact(...)`
+
+这几层不是互斥关系，而是递进关系：
+
+- tool result budget
+  - 先限制超大工具结果
+- snip
+  - 剪掉部分历史
+- microcompact
+  - 细粒度处理 tool results
+- context collapse
+  - 把历史折叠成投影视图
+- autocompact
+  - 真正做摘要式压缩
+
+所以 `query()` 每轮真正送给模型的 `messagesForQuery`，通常已经不是 REPL 原始消息数组。
+
+### 25.2 `autocompact` 成功后，不是“结束本轮”，而是“在新消息面上继续本轮”
+
+这一点很容易误解。
+
+当 `autocompact(...)` 返回 `compactionResult` 时，`queryLoop()` 会：
+
+```text
+buildPostCompactMessages(compactionResult)
+-> yield postCompactMessages
+-> messagesForQuery = postCompactMessages
+-> 继续当前 queryLoop 这一次调用
+```
+
+也就是说，compact 不是一个额外旁路，而是当前回合内部的一次状态替换。  
+这就是为什么压缩后模型还能无缝继续当前任务。
+
+### 25.3 withheld error 恢复链：413 和 media error 不会立刻浮到用户面前
+
+在流式响应完成后，如果最后一条 assistant message 是：
+
+- prompt-too-long
+- media-size error
+
+`queryLoop()` 不会马上把它暴露出去，而是优先尝试恢复。
+
+恢复优先级大致是：
+
+```text
+prompt-too-long
+-> 先尝试 contextCollapse.recoverFromOverflow(...)
+-> 不行再 tryReactiveCompact(...)
+-> 还不行才 surface error
+
+media-size error
+-> 直接 tryReactiveCompact(...)
+-> 还不行才 surface error
+```
+
+这意味着用户看到的很多“没报错但系统自己继续了一轮”，底层其实是 `queryLoop` 在做自动恢复。
+
+### 25.4 max_output_tokens 也有自己的重试子链
+
+如果最后一条是 `max_output_tokens` 相关错误，链路又不一样：
+
+1. 若当前还没做过 slot escalation
+   - 先把 `maxOutputTokensOverride` 提升
+   - 同样请求再跑一次
+2. 如果已经提升过，仍然被截断
+   - 注入一条 meta recovery message
+   - 提示模型“直接续写，不要道歉，不要 recap”
+3. 超过恢复次数上限
+   - 才真正把错误浮出来
+
+所以 `queryLoop` 自己内含了一套“截断续跑协议”。
+
+### 25.5 `stop hooks` 是“模型回复后、是否允许继续”的最后一道闸
+
+正常 assistant 响应结束后，`queryLoop()` 会跑：
+
+- `executePostSamplingHooks(...)`
+- `handleStopHooks(...)`
+
+其中：
+
+- post-sampling hooks
+  - 更像观察和后处理
+- stop hooks
+  - 直接决定当前回合能不能继续往下走
+
+`handleStopHooks(...)` 的结果分三种：
+
+1. `preventContinuation`
+   - 当前回合直接结束
+2. `blockingErrors.length > 0`
+   - 把 blocking errors 作为新消息注入
+   - 重新进入下一轮 `queryLoop`
+3. 无阻塞
+   - 正常继续 tool_use 或结束
+
+所以 stop hooks 在语义上很像：
+
+- “模型响应后的策略审查器”
+
+### 25.6 stop-hook blocking 为什么会形成新一轮 query
+
+当 stop hook 返回 blocking errors 时，`queryLoop()` 会构造一个新的 `State`：
+
+- `messages = [...messagesForQuery, ...assistantMessages, ...blockingErrors]`
+- `stopHookActive = true`
+- `transition.reason = 'stop_hook_blocking'`
+
+然后：
+
+- `state = next`
+- `continue`
+
+也就是说，stop hook 并不是把错误显示完就结束，而是把错误写回消息历史，让模型下一轮基于这条“阻塞原因”继续修正。
+
+这一步很关键，它解释了为什么某些 hook 看起来像“自动打回重做”。
+
+### 25.7 中断和 streamingToolExecutor 也有补全逻辑
+
+如果流式阶段中途中断，`queryLoop()` 会先处理：
+
+- `streamingToolExecutor.getRemainingResults()`
+
+或者：
+
+- `yieldMissingToolResultBlocks(...)`
+
+目的只有一个：
+
+- 避免 assistant 已经发出了 `tool_use`
+- 但 transcript 里缺失对应 `tool_result`
+
+所以即使用户打断，本轮消息协议也尽量保持闭合。
+
+### 25.8 这一块补完后，`queryLoop` 的本质更准确了
+
+之前可以把它粗略说成“模型主循环”，但补完整后更准确的说法应该是：
+
+```text
+queryLoop 不是单纯的 LLM 调用循环，
+而是一个负责上下文治理、错误恢复、hook 审查、工具协议闭合的多回合状态机
+```
+
+如果把这一层和前面的工具链拼起来，最完整的理解应该是：
+
+- 输入层决定这次要不要进入模型
+- `queryLoop` 决定这次如何安全、可恢复地跑完整轮
+- 工具层决定真实副作用如何执行并回流
+
+## 26. 这轮 review 后仍然相对薄弱的两块
+
+补完这一轮后，主执行链已经比较完整了，但仍有两处只覆盖到“入口级”，还没拆成独立子图：
+
+1. `StreamingToolExecutor`
+   - 流式 tool_use 到并发执行、剩余结果补齐、synthetic tool_result 的细节还没单独展开
+2. `services/compact/compact.ts`
+   - 目前主要站在 `queryLoop` 视角引用了 compact，尚未把 pre/post compact hooks、附件恢复、skill 内容保留、plan mode 保留链单独画出来
+
+如果继续深挖，我建议下一轮优先补第 2 条，因为它正好能把：
+
+- `/compact`
+- `autocompact`
+- `reactive compact`
+- post-compact attachments / hooks / session memory
+
+彻底闭成一张完整子图。
